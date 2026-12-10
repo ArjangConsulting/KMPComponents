@@ -390,44 +390,6 @@ public final class io/github/maniramezan/kmpcomponents/CheckStatusLabels {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/maniramezan/kmpcomponents/ComposableSingletons$ChatLogKt {
-	public static final field INSTANCE Lio/github/maniramezan/kmpcomponents/ComposableSingletons$ChatLogKt;
-	public fun <init> ()V
-	public final fun getLambda$1671834258$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function4;
-}
-
-public final class io/github/maniramezan/kmpcomponents/ComposableSingletons$NavigationKt {
-	public static final field INSTANCE Lio/github/maniramezan/kmpcomponents/ComposableSingletons$NavigationKt;
-	public fun <init> ()V
-	public final fun getLambda$-1216079509$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-953991257$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$1606896964$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$565815109$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$674557129$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$829284764$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$945412026$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function2;
-}
-
-public final class io/github/maniramezan/kmpcomponents/ComposableSingletons$PaginatedContentKt {
-	public static final field INSTANCE Lio/github/maniramezan/kmpcomponents/ComposableSingletons$PaginatedContentKt;
-	public fun <init> ()V
-	public final fun getLambda$-46740372$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function5;
-	public final fun getLambda$957698069$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function5;
-}
-
-public final class io/github/maniramezan/kmpcomponents/ComposableSingletons$SearchFieldKt {
-	public static final field INSTANCE Lio/github/maniramezan/kmpcomponents/ComposableSingletons$SearchFieldKt;
-	public fun <init> ()V
-	public final fun getLambda$-1534236671$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function2;
-}
-
-public final class io/github/maniramezan/kmpcomponents/ComposableSingletons$StatusBarKt {
-	public static final field INSTANCE Lio/github/maniramezan/kmpcomponents/ComposableSingletons$StatusBarKt;
-	public fun <init> ()V
-	public final fun getLambda$-608486140$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$235581323$io_github_maniramezan_kmpcomponents_components ()Lkotlin/jvm/functions/Function3;
-}
-
 public final class io/github/maniramezan/kmpcomponents/ComposeSpacing {
 	public static final field $stable I
 	public synthetic fun <init> (FFFFFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
