@@ -295,6 +295,8 @@ section keeps only this repo's concrete values.
 - Keep AGP in the 9.1 series for the documented Android Studio baseline. SDK 37 requires AGP
   9.1.1 or later and Android Studio Panda 3 Patch 1 or later. Dependabot permits AGP patch updates;
   move to another minor series only when intentionally updating the README's IDE requirement.
+  Compose Multiplatform 1.13 requires SDK 37.1, so Dependabot defers that series and later versions
+  until the Android tooling baseline is raised.
 - Android lint comes from the `com.android.lint` plugin, because the KMP Android library plugin only
   lints host tests. Each library lints its Android and JVM sources (`lint { }` at the target and the
   project level); version-freshness checks are off because Dependabot owns them.
