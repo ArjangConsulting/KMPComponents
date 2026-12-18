@@ -92,8 +92,10 @@ Components supply built-in semantics, selection cues, focus outlines, and minimu
 slot content still needs meaningful text/descriptions and an appropriate focus order. Keep matching
 foreground/background roles, and check customized themes on the actual surrounding surface.
 
-`ProviderConfigurationState.toString()` redacts its key, but persistence and secure credential storage
-remain app responsibilities. `SecretTextField`'s reveal state is ephemeral and is reset when cleared.
+`ProviderConfigurationState.toString()` omits every field value (a base URL can carry a key in its
+query, fragment, or user info) and prints only whether each is set; text an app copies out of the
+fields into its own logs is not covered, and persistence and secure credential storage remain app
+responsibilities. `SecretTextField`'s reveal state is ephemeral and is reset when cleared.
 Do not display backend error payloads containing secrets in status messages or retry bubbles.
 
 Decorative animations observe reduced-motion settings. A host can override them through

@@ -17,13 +17,67 @@ class ProviderConfigurationTest {
     fun `toString never exposes the api key`() {
         val rendered = complete.toString()
         assertFalse("sk-secret-value" in rendered, rendered)
-        assertTrue("<redacted>" in rendered, rendered)
-        assertTrue("providerName=Example" in rendered, rendered)
+        assertEquals(
+            "ProviderConfigurationState(providerName=<set>, baseUrl=<set>, model=<set>, apiKey=<set>)",
+            rendered,
+        )
     }
 
     @Test
-    fun `toString shows an empty api key as empty`() {
-        assertFalse("<redacted>" in ProviderConfigurationState().toString())
+    fun `toString shows an empty state as empty`() {
+        assertEquals(
+            "ProviderConfigurationState(providerName=<empty>, baseUrl=<empty>, model=<empty>, apiKey=<empty>)",
+            ProviderConfigurationState().toString(),
+        )
+    }
+
+    @Test
+    fun `toString omits a sentinel placed in any free-form value`() {
+        val sentinel = "SENTINEL-4f9c"
+        val state = ProviderConfigurationState(
+            providerName = "Name $sentinel",
+            baseUrl = "https://user:$sentinel@api.example.test/v1?key=$sentinel#$sentinel",
+            model = "model-$sentinel",
+            apiKey = sentinel,
+        )
+        assertFalse(sentinel in state.toString(), state.toString())
+    }
+
+    @Test
+    fun `toString omits a sentinel in query fragment and userinfo of invalid input`() {
+        val sentinel = "SENTINEL-77ab"
+        val inputs = listOf(
+            "api.example.test/v1?key=$sentinel",
+            "ftp://api.example.test/#$sentinel",
+            "https://$sentinel@api.example.test",
+            "https://user:$sentinel@api.example.test:99999/v1",
+            "https://exa mple.test/?token=$sentinel",
+            "not a url $sentinel",
+        )
+        for (input in inputs) {
+            val state = complete.copy(baseUrl = input)
+            assertFalse(sentinel in state.toString(), "leaked for $input: $state")
+            assertFalse(sentinel in state.copy(providerName = input, model = input).toString())
+        }
+    }
+
+    @Test
+    fun `base url validation is unchanged for urls carrying credentials`() {
+        val sentinel = "SENTINEL-1d2e"
+        assertEquals(
+            ProviderConfigurationError.INVALID_URL,
+            complete.copy(
+                baseUrl = "https://user:$sentinel@api.example.test/v1",
+            ).validate()[ProviderConfigurationField.BASE_URL],
+        )
+        assertTrue(complete.copy(baseUrl = "https://api.example.test/v1?key=$sentinel").isValid())
+        assertTrue(complete.copy(baseUrl = "https://api.example.test/v1#$sentinel").isValid())
+        assertEquals(
+            ProviderConfigurationError.INVALID_URL,
+            complete.copy(
+                baseUrl = "api.example.test/v1?key=$sentinel",
+            ).validate()[ProviderConfigurationField.BASE_URL],
+        )
     }
 
     @Test
