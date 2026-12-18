@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -114,6 +115,151 @@ class NavigationUiTest {
         callback = { second += it }
         waitForIdle()
         assertEquals(listOf(1), second)
+    }
+
+    private fun pagesOf(count: Int) = List(count) { PaginationPage("Page title ${it + 1}") }
+
+    @Test
+    fun `caller owned pager over empty pages renders nothing and reports nothing`() = runComposeUiTest {
+        val reported = mutableListOf<Int>()
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState { 3 }
+                PaginatedContent(
+                    pages = emptyList(),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    onPageChanged = { reported += it },
+                ) { _, _ -> Text("Body") }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Body").assertDoesNotExist()
+        assertEquals(emptyList(), reported)
+    }
+
+    @Test
+    fun `pager count above the page list clamps content footer and reports on the last page`() = runComposeUiTest {
+        val reported = mutableListOf<Int>()
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState(initialPage = 3) { 4 }
+                PaginatedContent(
+                    pages = pagesOf(2),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    onPageChanged = { reported += it },
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+        onNodeWithText("Body 0").assertDoesNotExist()
+        onNodeWithText("Body 3").assertDoesNotExist()
+        assertEquals(listOf(1), reported)
+    }
+
+    @Test
+    fun `progress footer clamps to the page list when the pager count is larger`() = runComposeUiTest {
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState(initialPage = 2) { 3 }
+                PaginatedContent(
+                    pages = pagesOf(2),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    footerStyle = PageFooterStyle.PROGRESS,
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+    }
+
+    @Test
+    fun `page list shorter than the pager while on the last page never indexes out of range`() = runComposeUiTest {
+        val reported = mutableListOf<Int>()
+        var pageTotal by mutableIntStateOf(3)
+        var pagerTotal by mutableIntStateOf(3)
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState(initialPage = 2) { pagerTotal }
+                PaginatedContent(
+                    pages = pagesOf(pageTotal),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    onPageChanged = { reported += it },
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Body 2").assertExists()
+        onNodeWithContentDescription("Position 3 of 3").assertExists()
+
+        pageTotal = 2
+        waitForIdle()
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+        onNodeWithText("Body 2").assertDoesNotExist()
+
+        pageTotal = 1
+        waitForIdle()
+        assertEquals(listOf(2, 1, 0), reported)
+
+        pageTotal = 0
+        waitForIdle()
+        onNodeWithText("Body 0").assertDoesNotExist()
+        assertEquals(listOf(2, 1, 0), reported)
+
+        pageTotal = 2
+        pagerTotal = 2
+        waitForIdle()
+        assertEquals(true, reported.all { it in 0..2 })
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+    }
+
+    @Test
+    fun `pager and page list shrinking together stay on a valid page`() = runComposeUiTest {
+        val reported = mutableListOf<Int>()
+        var total by mutableIntStateOf(3)
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState(initialPage = 2) { total }
+                PaginatedContent(
+                    pages = pagesOf(total),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    onPageChanged = { reported += it },
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        total = 2
+        waitForIdle()
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+        onNodeWithText("Body 1").assertExists()
+        assertEquals(true, reported.all { it in 0..2 }, reported.toString())
+        assertEquals(1, reported.last())
+    }
+
+    @Test
+    fun `pager count below the page list limits the footer to reachable pages`() = runComposeUiTest {
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState { 2 }
+                PaginatedContent(
+                    pages = pagesOf(4),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        onNodeWithContentDescription("Position 1 of 2").assertExists()
     }
 
     @Test
