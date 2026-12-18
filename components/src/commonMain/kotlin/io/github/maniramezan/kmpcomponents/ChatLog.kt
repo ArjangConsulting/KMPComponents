@@ -64,7 +64,8 @@ public data class ChatErrorAction(
  * bubble for pending replies, and a retryable error bubble. With no messages it shows [idleHint].
  *
  * The log follows new messages and growing replies only while the reader is at the latest message,
- * so scrolling back through history is never interrupted. Use [messageContent] to render markdown,
+ * so scrolling back through history is never interrupted. [messages] may be replaced with a new
+ * list or be one snapshot-state list changed in place; both follow the same rule. Use [messageContent] to render markdown,
  * links, or code; the default draws plain text. [typingDescription] is announced while a reply is
  * pending.
  */
@@ -92,8 +93,11 @@ public fun ChatLog(
         return
     }
     val listState = rememberLazyListState()
-    val followUpdate = remember(messages) { !listState.canScrollForward }
-    LaunchedEffect(messages.size, messages.lastOrNull()?.state) {
+    val lastState = messages.lastOrNull()?.state
+    // Keyed on what triggers a follow, not on the list instance: a mutable list keeps its identity as
+    // it changes, and the decision must be made before the change is laid out.
+    val followUpdate = remember(messages.size, lastState) { !listState.canScrollForward }
+    LaunchedEffect(messages.size, lastState) {
         if (followUpdate) {
             val lastIndex = messages.lastIndex
             listState.scrollToItem(lastIndex)
