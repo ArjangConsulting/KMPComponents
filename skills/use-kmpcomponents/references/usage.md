@@ -95,7 +95,10 @@ foreground/background roles, and check customized themes on the actual surroundi
 `ProviderConfigurationState.toString()` omits every field value (a base URL can carry a key in its
 query, fragment, or user info) and prints only whether each is set; text an app copies out of the
 fields into its own logs is not covered, and persistence and secure credential storage remain app
-responsibilities. `SecretTextField`'s reveal state is ephemeral and is reset when cleared.
+responsibilities. `SecretTextField`'s reveal state is ephemeral and is reset when cleared, but it
+follows the field's composition position: a different non-empty secret at the same position stays
+revealed. Wrap the field in `key(accountId) { ... }` (use whatever identifies whose secret it is) so
+switching identity hides the new value again.
 Do not display backend error payloads containing secrets in status messages or retry bubbles.
 
 Decorative animations observe reduced-motion settings. A host can override them through

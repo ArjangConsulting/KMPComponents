@@ -79,6 +79,17 @@ public fun FormTextField(
  * reset. The keyboard is configured as a password keyboard with autocorrect disabled so the value
  * is not learned by the IME.
  *
+ * The reveal state belongs to this field's position in the composition and is reset only when the
+ * value becomes empty or non-empty. Editing the value keeps it revealed, and so does replacing one
+ * non-empty secret with another at the same position. When one field edits secrets that belong to
+ * different identities (accounts, profiles, providers), key it by that identity so switching
+ * identity hides the new secret:
+ * ```
+ * key(accountId) {
+ *     SecretTextField(value = secret, onValueChange = onSecretChange, label = "API key")
+ * }
+ * ```
+ *
  * [revealToggle] picks a text button ([showLabel] / [hideLabel]) or a compact eye icon. The icon
  * uses the same labels as its accessibility description and tooltip.
  */
