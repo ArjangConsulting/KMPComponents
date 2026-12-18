@@ -26,6 +26,7 @@ import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,8 @@ public enum class PageFooterStyle { DOTS, PROGRESS, NONE }
  *
  * @param showScrollHint briefly nudges the first page on first display to show it can be swiped.
  *   Skipped when the system reduces motion.
+ * @param onPageChanged reports the settled page, once initially and then once per change; see the
+ *   [PagerState] overload for the exact delivery rules.
  * @param pagePositionDescription builds the footer's spoken position, such as
  *   `{ index, count -> "Page ${index + 1} of $count" }`; `null` keeps the footer silent.
  */
@@ -123,7 +126,12 @@ public fun PaginatedContent(
 
 /**
  * [PaginatedContent] driven by a caller-owned [pagerState], for jumping to pages from outside.
- * [onPageChanged] reports the settled page.
+ *
+ * [onPageChanged] reports the settled page: once with the page that is settled when it is first
+ * supplied, then once for each later change of the settled page. Recomposing with a different
+ * lambda does not report again; the latest lambda receives the next change, so an inline lambda
+ * is safe. It is not called while a swipe or an animated scroll is in progress. Passing `null`
+ * stops reporting, and passing a lambda again reports the then-settled page once more.
  */
 @Composable
 public fun PaginatedContent(
@@ -141,9 +149,11 @@ public fun PaginatedContent(
     pageContent: @Composable PagerScope.(pageIndex: Int, page: PaginationPage) -> Unit,
 ) {
     if (pages.isEmpty()) return
-    if (onPageChanged != null) {
-        LaunchedEffect(pagerState, onPageChanged) {
-            snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { onPageChanged(it) }
+    val latestOnPageChanged by rememberUpdatedState(onPageChanged)
+    val reportsPages = onPageChanged != null
+    if (reportsPages) {
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { latestOnPageChanged?.invoke(it) }
         }
     }
     val hint = showScrollHint && pages.size > 1 && decorativeAnimationsEnabled()
