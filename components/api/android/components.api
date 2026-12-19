@@ -504,6 +504,10 @@ public final class io/github/maniramezan/kmpcomponents/FocusTraversalKt {
 	public static final fun focusNextOnTab (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
 }
 
+public final class io/github/maniramezan/kmpcomponents/FollowLatestKt {
+	public static final fun FollowLatestEffect (Landroidx/compose/foundation/lazy/LazyListState;ILjava/lang/Object;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/maniramezan/kmpcomponents/FormTextFieldKt {
 	public static final fun FormTextField (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Landroidx/compose/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLandroidx/compose/foundation/text/KeyboardOptions;Landroidx/compose/foundation/text/KeyboardActions;Landroidx/compose/ui/text/input/VisualTransformation;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun SecretTextField-3h6HUUw (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Landroidx/compose/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;ILandroidx/compose/foundation/text/KeyboardActions;Ljava/lang/String;Ljava/lang/String;Lio/github/maniramezan/kmpcomponents/SecretRevealToggle;Landroidx/compose/runtime/Composer;III)V

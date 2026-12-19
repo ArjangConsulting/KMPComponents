@@ -195,6 +195,7 @@ sized from the body text so they follow the user's font scale.
 | Component | Purpose |
 | --- | --- |
 | `ChatLog` / `ChatMessage` / `ChatMessageState` | Conversation with user and assistant bubbles, typing and retryable error states; follows new messages only while the reader is at the bottom. |
+| `FollowLatestEffect` | Keeps any lazy list (for example timeline cards ending in a streaming item) scrolled to its last item while the reader is at the end; the rule `ChatLog` uses. |
 | `ChatComposer` / `ChatComposerVoiceInput` / `ChatComposerVoiceState` | Growing message field with a send button (Enter sends, Shift+Enter adds a line) and optional caller-driven voice input: microphone, stop with a level ring, and processing. |
 | `TypingIndicator` | Three-dot "reply is being written" wave; still when the system reduces motion. |
 | `rememberTypewriterReveal` | Reveals streamed text a character at a time, continuing as it grows; shows it at once when the system reduces motion. |

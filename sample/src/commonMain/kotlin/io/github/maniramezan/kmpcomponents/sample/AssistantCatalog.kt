@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,10 +37,12 @@ import io.github.maniramezan.kmpcomponents.ChatLog
 import io.github.maniramezan.kmpcomponents.ChatMessage
 import io.github.maniramezan.kmpcomponents.ChatMessageSender
 import io.github.maniramezan.kmpcomponents.ChatMessageState
+import io.github.maniramezan.kmpcomponents.FollowLatestEffect
 import io.github.maniramezan.kmpcomponents.LoadingOverlay
 import io.github.maniramezan.kmpcomponents.PrimaryButton
 import io.github.maniramezan.kmpcomponents.SearchField
 import io.github.maniramezan.kmpcomponents.SearchFieldLabels
+import io.github.maniramezan.kmpcomponents.SecondaryButton
 import io.github.maniramezan.kmpcomponents.SectionCard
 import io.github.maniramezan.kmpcomponents.ThemeCard
 import io.github.maniramezan.kmpcomponents.ThemeSwitch
@@ -56,6 +61,7 @@ fun AssistantSection() {
     ChatDemo()
     AssistantCardsDemo()
     StreamingDemo()
+    FollowLatestDemo()
     FeedbackDemo()
     OverlayDemo()
 }
@@ -304,3 +310,50 @@ private val STREAM_CHUNKS = listOf(
 private const val STREAM_CHARS_PER_SECOND = 40
 private const val STREAM_CHUNK_MILLIS = 600L
 private val STREAM_MIN_HEIGHT = 72.dp
+
+@Composable
+private fun FollowLatestDemo() {
+    val cards = remember { mutableStateListOf("Card 1", "Card 2") }
+    var streamed by remember { mutableStateOf("") }
+    var chunkIndex by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    FollowLatestEffect(listState = listState, itemCount = cards.size + 1, latestItemVersion = streamed)
+    SectionCard(
+        title = "Follow latest",
+        description = "Simulated timeline: cards plus a streaming item at the end. The list follows new cards " +
+            "and streamed text only while it is scrolled to the end.",
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().height(FOLLOW_LIST_HEIGHT),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small),
+        ) {
+            items(cards, key = { it }) { card ->
+                ThemeCard(Modifier.fillMaxWidth()) {
+                    Text(card, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            item(key = FOLLOW_STREAMING_KEY) {
+                Text(
+                    text = streamed.ifEmpty { "Streaming item: press Stream a chunk." },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small)) {
+            PrimaryButton(text = "Add card", onClick = { cards.add("Card ${cards.size + 1}") })
+            SecondaryButton(
+                text = "Stream a chunk",
+                onClick = {
+                    streamed += STREAM_CHUNKS[chunkIndex % STREAM_CHUNKS.size]
+                    chunkIndex++
+                },
+            )
+        }
+    }
+}
+
+private const val FOLLOW_STREAMING_KEY = "streaming"
+private val FOLLOW_LIST_HEIGHT = 220.dp
