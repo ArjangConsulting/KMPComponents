@@ -77,8 +77,9 @@ set `emphasis` to swap them, for example when the safe choice should be the prom
 
 Show a field's validation message with `FormTextField(errorText = ...)` and a request-level failure
 with `StatusMessage(tone = StatusTone.ERROR)`. Both announce themselves politely when they appear.
-Validate on submit or after the user leaves a field, not on every keystroke, and clear a field's error
-when its value changes.
+Validate on submit or after the user leaves a field, not on every keystroke, and clear a field's
+error when its value changes. `ProviderConfigurationForm` supports both timings; see
+[When errors appear](#when-errors-appear).
 
 ## Focus
 
@@ -136,6 +137,37 @@ Rules for hidden fields:
 
 Testing the connection, storing the key, and choosing the provider stay in your screen. The form
 only edits and validates the values.
+
+### When errors appear
+
+`showValidationErrors = true` shows every visible field's error at once, which suits a submit
+attempt. To show a field's error as soon as the user leaves it, keep a set of touched fields in your
+screen and pass it as `showErrorsFor`; a field shows its error when `showValidationErrors` is true
+or the field is in the set:
+
+```kotlin
+var touched by remember { mutableStateOf(emptySet<ProviderConfigurationField>()) }
+var submitted by remember { mutableStateOf(false) }
+ProviderConfigurationForm(
+    state = state,
+    onStateChange = { state = it },
+    mode = mode,
+    showValidationErrors = submitted,
+    showErrorsFor = touched,
+    onFieldFocusLost = { touched += it },
+)
+```
+
+The form stays stateless: it never stores "touched". `onFieldFocusLost` fires when focus leaves a
+field for somewhere else. Moving focus from the key field to its Show/Hide toggle is not leaving it,
+and a hidden field never reports. A field removed while it has focus is not reported.
+
+Set `ProviderConfigurationLabels(baseUrlPlaceholder = null)` for no placeholder at all; an empty
+string still creates an empty placeholder slot.
+
+The `Boolean` `apiKeyRequired` overloads of the form, `validate`, and `isValid` are shorthand for the
+`ProviderConfigurationMode` overloads with an editable identity, and both are supported. Use the
+mode overloads for an external identity, a hidden key, or `showErrorsFor`.
 
 ## Form screens
 
