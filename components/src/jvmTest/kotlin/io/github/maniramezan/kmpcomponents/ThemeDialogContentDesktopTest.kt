@@ -20,7 +20,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
-import kotlin.test.assertFalse
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -138,13 +138,44 @@ class ThemeDialogContentDesktopTest {
     }
 
     @Test
-    fun `actions stay pinned at normal heights and move inline only when the window is too short`() {
-        assertFalse(themeDialogActionsInline(availableHeight = 320.dp, fontScale = 1f))
-        assertFalse(themeDialogActionsInline(availableHeight = 150.dp, fontScale = 1f))
-        assertFalse(themeDialogActionsInline(availableHeight = 320.dp, fontScale = 2f))
-        assertTrue(themeDialogActionsInline(availableHeight = 80.dp, fontScale = 1f))
-        assertTrue(themeDialogActionsInline(availableHeight = 160.dp, fontScale = 2f))
+    fun `actions stay pinned at normal heights tighten when short and move inline only when they cannot fit`() {
+        assertEquals(ThemeDialogLayout.PINNED, themeDialogLayout(availableHeight = 320.dp, fontScale = 1f))
+        assertEquals(ThemeDialogLayout.PINNED, themeDialogLayout(availableHeight = 320.dp, fontScale = 2f))
+        assertEquals(ThemeDialogLayout.PINNED_TIGHT, themeDialogLayout(availableHeight = 150.dp, fontScale = 1f))
+        assertEquals(ThemeDialogLayout.PINNED_TIGHT, themeDialogLayout(availableHeight = 126.dp, fontScale = 1f))
+        assertEquals(ThemeDialogLayout.INLINE, themeDialogLayout(availableHeight = 80.dp, fontScale = 1f))
+        assertEquals(ThemeDialogLayout.INLINE, themeDialogLayout(availableHeight = 126.dp, fontScale = 2f))
+        assertEquals(ThemeDialogLayout.PINNED_TIGHT, themeDialogLayout(availableHeight = 160.dp, fontScale = 2f))
+        assertEquals(ThemeDialogLayout.INLINE, themeDialogLayout(availableHeight = 100.dp, fontScale = 2f))
     }
+
+    // A landscape phone with the soft keyboard open at normal text leaves roughly this much height.
+    @Test
+    fun `dialog owned scroll keeps both actions fully inside a keyboard sized window at normal font scale`() =
+        runDesktopComposeUiTest(width = SMALL_WIDTH, height = KEYBOARD_HEIGHT) {
+            setContent {
+                KmpTheme {
+                    ThemeDialog(
+                        title = "Add endpoint",
+                        onDismissRequest = {},
+                        confirmAction = ThemeDialogAction("Save", {}),
+                        dismissAction = ThemeDialogAction("Cancel", {}),
+                    ) {
+                        FormTextField(value = "", onValueChange = {}, label = "Host")
+                        Text("Last row")
+                    }
+                }
+            }
+            listOf("Save", "Cancel").forEach { label ->
+                val button = onNode(hasText(label) and hasClickAction())
+                button.assertIsDisplayed()
+                val bounds = button.fetchSemanticsNode().boundsInRoot
+                val inside = bounds.top >= 0f && bounds.bottom <= KEYBOARD_HEIGHT.toFloat()
+                assertTrue(inside, "$label is outside the window: $bounds")
+            }
+            onNodeWithText("Host").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Save").assertIsDisplayed()
+        }
 
     @Test
     fun `caller owned scroll keeps its actions pinned at a very small height and double font scale`() =
@@ -231,6 +262,7 @@ class ThemeDialogContentDesktopTest {
         const val SMALL_HEIGHT = 320
         const val TIGHT_HEIGHT = 150
         const val VERY_TIGHT_HEIGHT = 80
+        const val KEYBOARD_HEIGHT = 126
         const val LARGE_WIDTH = 640
         const val LARGE_HEIGHT = 480
         const val ROWS = 60

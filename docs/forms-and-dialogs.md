@@ -39,10 +39,12 @@ hoisted `remember`) so closing the dialog on success and reopening it starts fro
 The dialog is laid out inside the safe-drawing insets (the soft keyboard and system bars), so it
 shrinks to the space they leave and the actions stay reachable on a short window, with the keyboard
 open in landscape too, and at 200% text. The actions are pinned below the body and the title scrolls
-with the body in `DIALOG` mode. When the space is too short for the title, a usable body, and the
-actions together (the limit grows with the font scale), a `DIALOG` dialog moves the actions to the end
-of the scrolling region and tightens its padding, so the labels keep their full height and are reached
-by scrolling instead of being clipped. `bodyScroll` says who owns that scroll:
+with the body in `DIALOG` mode. When the space cannot fit a usable body, a `DIALOG` dialog tightens
+its padding and keeps the actions pinned, so they stay in view above a soft keyboard. Only when even
+the tightened, pinned action row does not fit (large font scales on a very short window, the limit
+grows with the font scale) does it move the actions to the end of the scrolling region, so the labels
+keep their full height and are reached by scrolling instead of being clipped. `bodyScroll` says who
+owns that scroll:
 
 | `bodyScroll` | Use for | Rule |
 | --- | --- | --- |

@@ -166,10 +166,11 @@ public fun ThemeDialog(
  * **Height.** The dialog is laid out inside the window's safe-drawing insets, which include the
  * soft keyboard, so it shrinks to the space the keyboard and system bars leave, in landscape too.
  * Normally the actions are pinned below the body and the title scrolls away with the body when the
- * space is short. When the space is too short for the title, a usable body, and the actions together
- * (the limit grows with the font scale), a [ThemeDialogBodyScroll.DIALOG] dialog moves the actions
- * to the end of the scrolling region and tightens its padding, so the action labels keep their full
- * height and are reached by scrolling instead of being clipped.
+ * space is short. When the space cannot fit a usable body, a [ThemeDialogBodyScroll.DIALOG] dialog
+ * tightens its padding and keeps the actions pinned, so Save and Cancel stay in view above a soft
+ * keyboard. Only when even the tightened, pinned action row does not fit (large font scales on a very
+ * short window) are the actions moved to the end of the scrolling region, so their labels keep their
+ * full height and are reached by scrolling instead of being clipped.
  *
  * **Scrolling.** [bodyScroll] chooses who owns the vertical scroll of the region above the
  * actions, so the actions remain reachable at small window heights and at large font scales:
@@ -212,14 +213,19 @@ public fun ThemeDialog(
     val availableHeight = with(density) {
         (windowHeight - insets.getTop(density) - insets.getBottom(density)).toDp()
     }
-    val actionsInline = bodyScroll == ThemeDialogBodyScroll.DIALOG &&
-        themeDialogActionsInline(availableHeight, density.fontScale)
+    val layout = if (bodyScroll == ThemeDialogBodyScroll.DIALOG) {
+        themeDialogLayout(availableHeight, density.fontScale)
+    } else {
+        ThemeDialogLayout.PINNED
+    }
+    val actionsInline = layout == ThemeDialogLayout.INLINE
+    val tight = layout != ThemeDialogLayout.PINNED
     BasicAlertDialog(
         onDismissRequest = { if (dismissible) onDismissRequest() },
         modifier = Modifier.windowInsetsPadding(insets).then(modifier),
         properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible),
     ) {
-        ThemeDialogSurface(compact = actionsInline) {
+        ThemeDialogSurface(compact = tight) {
             val inlineActions = if (actionsInline) ThemeDialogInlineActions(confirmAction, dismissAction) else null
             Box(Modifier.weight(1f, fill = false)) {
                 ThemeDialogBody(
@@ -230,8 +236,9 @@ public fun ThemeDialog(
                 )
             }
             if (!actionsInline) {
+                val gap = if (tight) MaterialTheme.kmpSpacing.small else THEME_DIALOG_BODY_ACTIONS_GAP
                 FlowRow(
-                    modifier = Modifier.align(Alignment.End).padding(top = THEME_DIALOG_BODY_ACTIONS_GAP),
+                    modifier = Modifier.align(Alignment.End).padding(top = gap),
                     horizontalArrangement = Arrangement.spacedBy(THEME_DIALOG_ACTION_SPACING, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(THEME_DIALOG_ACTION_ROW_SPACING),
                 ) {
@@ -259,23 +266,46 @@ private fun ThemeDialogSurface(compact: Boolean, content: @Composable ColumnScop
     }
 }
 
+/** How a [ThemeDialog] with a dialog-owned scroll arranges its padding and actions for a given height. */
+internal enum class ThemeDialogLayout {
+    /** Standard padding, actions pinned below the scrolling body. */
+    PINNED,
+
+    /** Tightened padding, actions still pinned; used when the standard padding would crowd the body. */
+    PINNED_TIGHT,
+
+    /** Tightened padding, actions at the end of the scrolling region; used when pinned actions cannot fit. */
+    INLINE,
+}
+
 /**
- * Whether a [ThemeDialog] with a dialog-owned scroll has too little room to pin its actions: the
- * height left after the dialog's own padding and one action row is below what a usable body needs.
- * The action row and body minimums grow with [fontScale] because the labels and the fields do.
+ * Picks the [ThemeDialogLayout] for a dialog-owned scroll from the height left by the safe-drawing
+ * insets. [BasicAlertDialog] keeps a margin around its content, so that is taken off before sizing.
+ * The standard layout needs room for a usable body; the tightened pinned layout needs only the
+ * action row, which keeps Save and Cancel in view above a soft keyboard at normal font scales; below
+ * that the actions scroll with the body so a large font scale cannot clip their labels. The action
+ * row and body minimums grow with [fontScale] because the labels and the fields do.
  */
-internal fun themeDialogActionsInline(availableHeight: Dp, fontScale: Float): Boolean {
+internal fun themeDialogLayout(availableHeight: Dp, fontScale: Float): ThemeDialogLayout {
     val scale = max(1f, fontScale)
+    val room = availableHeight.value - THEME_DIALOG_WINDOW_MARGIN.value * 2
     val actionRow = max(THEME_DIALOG_ACTION_MIN_HEIGHT.value, THEME_DIALOG_ACTION_LINE_HEIGHT.value * scale)
     val body = THEME_DIALOG_BODY_MIN_HEIGHT.value * scale
-    return availableHeight.value < THEME_DIALOG_CHROME_HEIGHT.value + actionRow + body
+    val standard = THEME_DIALOG_PADDING.value * 2 + THEME_DIALOG_BODY_ACTIONS_GAP.value + actionRow + body
+    val tight = THEME_DIALOG_TIGHT_PADDING.value * 3 + actionRow
+    return when {
+        room >= standard -> ThemeDialogLayout.PINNED
+        room >= tight -> ThemeDialogLayout.PINNED_TIGHT
+        else -> ThemeDialogLayout.INLINE
+    }
 }
 
 private val THEME_DIALOG_PADDING = 24.dp
+private val THEME_DIALOG_TIGHT_PADDING = 8.dp
+private val THEME_DIALOG_WINDOW_MARGIN = 24.dp
 private val THEME_DIALOG_BODY_ACTIONS_GAP = 24.dp
 private val THEME_DIALOG_ACTION_SPACING = 8.dp
 private val THEME_DIALOG_ACTION_ROW_SPACING = 12.dp
-private val THEME_DIALOG_CHROME_HEIGHT = 48.dp
 private val THEME_DIALOG_ACTION_MIN_HEIGHT = 48.dp
 private val THEME_DIALOG_ACTION_LINE_HEIGHT = 28.dp
 private val THEME_DIALOG_BODY_MIN_HEIGHT = 40.dp
