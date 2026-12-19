@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 fun ContainersSection() {
     CardsDemo()
     OverlaysDemo()
+    FormDialogDemo()
     PlaceholdersDemo()
     AsyncContentDemo()
 }

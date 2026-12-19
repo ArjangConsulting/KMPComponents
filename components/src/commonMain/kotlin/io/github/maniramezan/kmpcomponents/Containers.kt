@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,11 +17,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Card as MaterialCard
 import androidx.compose.material3.Snackbar as MaterialSnackbar
 import androidx.compose.material3.Surface as MaterialSurface
@@ -128,6 +132,123 @@ public fun ThemeDialog(
         confirmButton = { ThemeTextButton(text = confirmText, onClick = onConfirm, destructive = destructive) },
         dismissButton = dismissText?.let { label -> { ThemeTextButton(text = label, onClick = onDismissRequest) } },
     )
+}
+
+/**
+ * An alert dialog whose body is caller-supplied content, such as a form with text fields,
+ * selectors, and error or progress rows. The string overload of [ThemeDialog] and [ConfirmDialog]
+ * are unchanged.
+ *
+ * **Visibility.** The caller owns it: compose the dialog to show it and leave it out of the
+ * composition to hide it. There is no visibility parameter.
+ *
+ * **Dismissal.** Back, Esc, and an outside tap call [onDismissRequest] while [dismissible] is
+ * true. Pass `dismissible = false` (for example while a request is in flight) to ignore all
+ * three; the dialog then does not ask to close. [dismissAction] is a separate, ordinary button.
+ * Disable it with [ThemeDialogAction.enabled] when it should not be pressed either.
+ *
+ * **Scrolling.** The body is the only region that scrolls; the title and actions stay in view, so
+ * the actions remain reachable at small window heights and at large font scales. [bodyScroll]
+ * chooses who owns the vertical scroll:
+ * - [ThemeDialogBodyScroll.DIALOG] (default): the dialog wraps [content] in a vertically
+ *   scrolling column. Use it for short forms. Do not put a lazy list, or anything else that
+ *   scrolls vertically without a bounded height, in this mode.
+ * - [ThemeDialogBodyScroll.CALLER]: [content] is placed in a bounded, non-scrolling column. Put a
+ *   `LazyColumn` or another scrollable in it, and give it `Modifier.weight(1f, fill = false)`
+ *   when it should shrink to its content.
+ *
+ * The title is a heading. [content] gets the standard small gap between its children, which size
+ * to their content; give form fields and messages `Modifier.fillMaxWidth()` to fill the dialog. For
+ * errors that appear after the dialog is shown, use a component that announces itself, such as
+ * [StatusMessage] or [FormTextField] with `errorText`.
+ *
+ * @param title shown as the dialog's heading.
+ * @param onDismissRequest called when the user asks to close and [dismissible] is true.
+ * @param confirmAction the primary action; by default a filled [PrimaryButton].
+ * @param dismissAction an optional second action; by default an outlined [SecondaryButton].
+ * @param dismissible whether back, Esc, and an outside tap call [onDismissRequest].
+ * @param bodyScroll who owns the body's vertical scrolling.
+ * @param content the dialog body.
+ */
+@Composable
+public fun ThemeDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    confirmAction: ThemeDialogAction,
+    modifier: Modifier = Modifier,
+    dismissAction: ThemeDialogAction? = null,
+    dismissible: Boolean = true,
+    bodyScroll: ThemeDialogBodyScroll = ThemeDialogBodyScroll.DIALOG,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (dismissible) onDismissRequest() },
+        modifier = modifier,
+        properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible),
+        title = { Text(title, modifier = Modifier.semantics { heading() }) },
+        text = { ThemeDialogBody(bodyScroll, content) },
+        confirmButton = { ThemeDialogActionButton(confirmAction, ThemeDialogActionEmphasis.PRIMARY) },
+        dismissButton = dismissAction?.let { action ->
+            { ThemeDialogActionButton(action, ThemeDialogActionEmphasis.SECONDARY) }
+        },
+    )
+}
+
+/** Who owns the vertical scrolling of a [ThemeDialog] body. */
+public enum class ThemeDialogBodyScroll {
+    /** The dialog scrolls its body. Use for short forms; do not place a vertical lazy list inside. */
+    DIALOG,
+
+    /** The caller scrolls inside a bounded body, for lazy lists and other scrollables. */
+    CALLER,
+}
+
+/** The visual weight of a [ThemeDialogAction] button. */
+public enum class ThemeDialogActionEmphasis {
+    /** A filled [PrimaryButton]. */
+    PRIMARY,
+
+    /** An outlined [SecondaryButton]. */
+    SECONDARY,
+}
+
+/**
+ * One button of the slot-based [ThemeDialog]. [label] is the visible and accessible text,
+ * [enabled] is independent of the dialog's other action, and [emphasis] picks the button style.
+ * A null [emphasis] uses [ThemeDialogActionEmphasis.PRIMARY] for the confirm action and
+ * [ThemeDialogActionEmphasis.SECONDARY] for the dismiss action.
+ */
+@Immutable
+public data class ThemeDialogAction(
+    public val label: String,
+    public val onClick: () -> Unit,
+    public val enabled: Boolean = true,
+    public val emphasis: ThemeDialogActionEmphasis? = null,
+)
+
+@Composable
+private fun ThemeDialogBody(bodyScroll: ThemeDialogBodyScroll, content: @Composable ColumnScope.() -> Unit) {
+    val gap = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small)
+    when (bodyScroll) {
+        ThemeDialogBodyScroll.DIALOG -> Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = gap,
+            content = content,
+        )
+
+        ThemeDialogBodyScroll.CALLER -> Column(verticalArrangement = gap, content = content)
+    }
+}
+
+@Composable
+private fun ThemeDialogActionButton(action: ThemeDialogAction, defaultEmphasis: ThemeDialogActionEmphasis) {
+    when (action.emphasis ?: defaultEmphasis) {
+        ThemeDialogActionEmphasis.PRIMARY ->
+            PrimaryButton(text = action.label, onClick = action.onClick, enabled = action.enabled)
+
+        ThemeDialogActionEmphasis.SECONDARY ->
+            SecondaryButton(text = action.label, onClick = action.onClick, enabled = action.enabled)
+    }
 }
 
 /**
