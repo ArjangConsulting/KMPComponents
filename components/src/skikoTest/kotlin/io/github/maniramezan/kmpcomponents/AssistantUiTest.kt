@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,6 +14,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -203,6 +206,86 @@ class AssistantUiTest {
         waitForIdle()
         onNodeWithText("Latest").assertIsDisplayed()
         assertEquals(before, onNodeWithText("Latest").fetchSemanticsNode().boundsInRoot)
+    }
+
+    private fun chatMessage(number: Int) =
+        ChatMessage("m$number", ChatMessageSender.ASSISTANT, ChatMessageState.Content("Message $number"))
+
+    private fun ComposeUiTest.setSameInstanceChatLog(messages: List<ChatMessage>) {
+        setContent {
+            KmpTheme {
+                ChatLog(
+                    messages = messages,
+                    idleHint = "",
+                    errorAction = ChatErrorAction("Failed", "Retry") {},
+                    modifier = Modifier.height(300.dp).testTag("chat"),
+                    messageContent = { _, text -> Text(text, modifier = Modifier.height(100.dp)) },
+                )
+            }
+        }
+    }
+
+    private fun ComposeUiTest.assertMessageOffScreen(number: Int) {
+        val log = onNodeWithTag("chat").fetchSemanticsNode().boundsInRoot
+        val onScreen = onAllNodesWithText("Message $number").fetchSemanticsNodes().any { node ->
+            node.boundsInRoot.overlaps(log)
+        }
+        assertEquals(false, onScreen, "Message $number is on screen")
+    }
+
+    private fun ComposeUiTest.dragLog(dy: Float) {
+        // A slow drag rather than a fling: fling distance differs by platform.
+        onNodeWithTag("chat").performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, dy.dp.toPx() / DRAG_STEPS), delayMillis = 50) }
+            up()
+        }
+        waitForIdle()
+    }
+
+    @Test
+    fun `a same instance mutable list follows appends while the reader is at the bottom`() = runComposeUiTest {
+        val messages = mutableStateListOf(chatMessage(1), chatMessage(2))
+        setSameInstanceChatLog(messages)
+        waitForIdle()
+        for (number in 3..8) {
+            runOnIdle { messages.add(chatMessage(number)) }
+            waitForIdle()
+            onNodeWithText("Message $number").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `a same instance mutable list stops following after the reader scrolls away`() = runComposeUiTest {
+        val messages = mutableStateListOf<ChatMessage>()
+        for (number in 1..8) messages.add(chatMessage(number))
+        setSameInstanceChatLog(messages)
+        waitForIdle()
+        onNodeWithText("Message 8").assertIsDisplayed()
+        dragLog(dy = 200f)
+        assertMessageOffScreen(8)
+        val anchor = onNodeWithText("Message 5").fetchSemanticsNode().boundsInRoot
+        runOnIdle { messages.add(chatMessage(9)) }
+        waitForIdle()
+        assertMessageOffScreen(9)
+        assertEquals(anchor, onNodeWithText("Message 5").fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun `a same instance mutable list follows again once the reader returns to the bottom`() = runComposeUiTest {
+        val messages = mutableStateListOf<ChatMessage>()
+        for (number in 1..8) messages.add(chatMessage(number))
+        setSameInstanceChatLog(messages)
+        waitForIdle()
+        dragLog(dy = 200f)
+        runOnIdle { messages.add(chatMessage(9)) }
+        waitForIdle()
+        assertMessageOffScreen(9)
+        dragLog(dy = -600f)
+        onNodeWithText("Message 9").assertIsDisplayed()
+        runOnIdle { messages.add(chatMessage(10)) }
+        waitForIdle()
+        onNodeWithText("Message 10").assertIsDisplayed()
     }
 
     @Test
