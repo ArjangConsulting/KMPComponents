@@ -1,7 +1,9 @@
 package io.github.maniramezan.kmpcomponents
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -38,6 +40,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -50,6 +57,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.ui.window.DialogProperties
 import kotlin.math.max
 import androidx.compose.material3.Card as MaterialCard
@@ -177,13 +185,14 @@ public fun ThemeDialog(
  *
  * **Height.** The dialog is laid out inside the window's safe-drawing insets, which include the
  * soft keyboard, so it shrinks to the space the keyboard and system bars leave, in landscape too.
- * Normally the actions are pinned below the body and the title scrolls away with the body when the
- * space is short. When the space cannot fit a usable body, a [ThemeDialogBodyScroll.DIALOG] dialog
- * tightens its padding and keeps the actions pinned, so Save and Cancel stay in view above a soft
- * keyboard. Only when even the tightened, pinned action row does not fit (large font scales on a very
- * short window) are the actions moved to the end of the scrolling region, so their labels keep their
- * full height. In that case the dialog also fills the whole safe-drawing area with no outer margin,
- * so every touch inside the visible area scrolls the dialog instead of landing on the scrim, and
+ * Normally the actions are pinned below the body, and in [ThemeDialogBodyScroll.DIALOG] mode the
+ * title scrolls away with the body when the space is short. When the space cannot fit a usable body,
+ * the dialog tightens its padding in both modes, and a [ThemeDialogBodyScroll.DIALOG] dialog keeps
+ * the actions pinned, so Save and Cancel stay in view above a soft keyboard. Only when even the
+ * tightened, pinned action row does not fit (large font scales on a very short window) does it move
+ * the actions to the end of the scrolling region, so their labels keep their full height. At that
+ * height the dialog, in both modes, also fills the whole safe-drawing area with no outer margin, so
+ * every touch inside the visible area scrolls the dialog instead of landing on the scrim, and
  * scrolling it hides the soft keyboard. The dialog then regains the height the keyboard took and
  * pins its actions again. The keyboard is not hidden while the user is only typing.
  *
@@ -192,10 +201,19 @@ public fun ThemeDialog(
  * - [ThemeDialogBodyScroll.DIALOG] (default): the dialog wraps the title and [content] in a
  *   vertically scrolling column. Use it for short forms. Do not put a lazy list, or anything else
  *   that scrolls vertically without a bounded height, in this mode.
- * - [ThemeDialogBodyScroll.CALLER]: the title and [content] are placed in a bounded,
- *   non-scrolling column. Put a `LazyColumn` or another scrollable in it, and give it
- *   `Modifier.weight(1f, fill = false)` when it should shrink to its content. The title and the
- *   actions stay pinned at every height, so a window too small for them clips the scrollable first.
+ * - [ThemeDialogBodyScroll.CALLER]: [content] is placed in a bounded column between the title and
+ *   the actions. Put a `LazyColumn` or another scrollable in it, and give it
+ *   `Modifier.weight(1f, fill = false)` when it should shrink to its content. While the title and
+ *   the actions leave the body at least two minimum touch targets of height (96 dp by default),
+ *   both stay pinned, nothing but the caller's scrollable scrolls, and the body gets all the height
+ *   that is left. When they leave less (a short window, a large font scale, or a long title or
+ *   supporting text), the dialog scrolls as a whole instead of squeezing the body to nothing: the
+ *   body gets the height the actions leave in the dialog, and never less than that minimum, the
+ *   title scrolls away, and at the end of the scroll the body and the actions are in view together
+ *   when the dialog is tall enough for both.
+ *   An upward drag on the caller's scrollable scrolls the dialog first, so the actions come into
+ *   view before the list moves. The body's height is bounded at every size, so a lazy list in it
+ *   is always safe.
  *
  * **Width.** The body is as wide as its widest child, at least 280 dp and at most 560 dp (Material's
  * dialog limits), and never wider than the platform's default dialog width, which keeps a margin
@@ -203,8 +221,8 @@ public fun ThemeDialog(
  * table or a two-column form on a desktop window: the body is then exactly that wide, even beyond
  * 560 dp, and shrinks only to the safe-drawing width less a 24 dp margin on each side (and its height
  * to the safe-drawing height less the same margins). The margin is not part of the dialog, so a tap
- * there is an outside tap. [width] is ignored while the dialog fills the window because its actions
- * moved into the scrolling region (see Height).
+ * there is an outside tap. [width] is ignored while the dialog fills the window because even a
+ * tightened, pinned action row does not fit (see Height).
  *
  * **Modifier.** [modifier] lands on the dialog's content box: inside the dialog layer and its
  * safe-drawing padding, outside Material's 280 to 560 dp limits, and wrapping the dialog's surface,
@@ -215,7 +233,8 @@ public fun ThemeDialog(
  *
  * The title is a heading. [supportingText], when set, is drawn under it in the body style; it is
  * not a heading. It scrolls with the title and the body in [ThemeDialogBodyScroll.DIALOG] mode and
- * stays pinned with the title in [ThemeDialogBodyScroll.CALLER] mode. [content] gets the standard
+ * stays with the title in [ThemeDialogBodyScroll.CALLER] mode: pinned, or scrolling away with it when
+ * the whole dialog scrolls. [content] gets the standard
  * small gap between its children, which size to their content; give form fields and messages
  * `Modifier.fillMaxWidth()` to fill the dialog. For errors that appear after the dialog is shown, use
  * a component that announces itself, such as [StatusMessage] or [FormTextField] with `errorText`.
@@ -251,15 +270,11 @@ public fun ThemeDialog(
     val availableHeight = with(density) {
         (windowHeight - insets.getTop(density) - insets.getBottom(density)).toDp()
     }
-    val layout = if (bodyScroll == ThemeDialogBodyScroll.DIALOG) {
-        themeDialogLayout(availableHeight, density.fontScale)
-    } else {
-        ThemeDialogLayout.PINNED
-    }
-    val actionsInline = layout == ThemeDialogLayout.INLINE
+    val layout = themeDialogLayout(availableHeight, density.fontScale)
+    val fillWindow = layout == ThemeDialogLayout.INLINE
     val tight = layout != ThemeDialogLayout.PINNED
-    val fixedWidth = !actionsInline && width.isSpecified
-    val windowModifier = if (actionsInline) Modifier.fillMaxSize() else Modifier
+    val fixedWidth = !fillWindow && width.isSpecified
+    val windowModifier = if (fillWindow) Modifier.fillMaxSize() else Modifier
     BasicAlertDialog(
         onDismissRequest = { if (dismissible) onDismissRequest() },
         modifier = windowModifier
@@ -270,30 +285,30 @@ public fun ThemeDialog(
         properties = DialogProperties(
             dismissOnBackPress = dismissible,
             dismissOnClickOutside = dismissible,
-            usePlatformDefaultWidth = !actionsInline && !fixedWidth,
+            usePlatformDefaultWidth = !fillWindow && !fixedWidth,
         ),
     ) {
-        ThemeDialogSurface(compact = tight, fillWindow = actionsInline) {
-            val inlineActions = if (actionsInline) ThemeDialogInlineActions(confirmAction, dismissAction) else null
-            Box(Modifier.weight(1f, fill = false)) {
-                ThemeDialogBody(
+        ThemeDialogSurface(fillWindow = fillWindow) {
+            when (bodyScroll) {
+                ThemeDialogBodyScroll.DIALOG -> ThemeDialogScrollingLayout(
                     title = title,
                     supportingText = supportingText,
-                    bodyScroll = bodyScroll,
-                    inlineActions = inlineActions,
+                    confirmAction = confirmAction,
+                    dismissAction = dismissAction,
+                    tight = tight,
+                    actionsInline = fillWindow,
                     content = content,
                 )
-            }
-            if (!actionsInline) {
-                val gap = if (tight) MaterialTheme.kmpSpacing.small else THEME_DIALOG_BODY_ACTIONS_GAP
-                FlowRow(
-                    modifier = Modifier.align(Alignment.End).padding(top = gap),
-                    horizontalArrangement = Arrangement.spacedBy(THEME_DIALOG_ACTION_SPACING, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(THEME_DIALOG_ACTION_ROW_SPACING),
-                ) {
-                    dismissAction?.let { ThemeDialogActionButton(it, ThemeDialogActionEmphasis.SECONDARY) }
-                    ThemeDialogActionButton(confirmAction, ThemeDialogActionEmphasis.PRIMARY)
-                }
+
+                ThemeDialogBodyScroll.CALLER -> ThemeDialogCallerLayout(
+                    title = title,
+                    supportingText = supportingText,
+                    confirmAction = confirmAction,
+                    dismissAction = dismissAction,
+                    tight = tight,
+                    fillWindow = fillWindow,
+                    content = content,
+                )
             }
         }
     }
@@ -353,12 +368,7 @@ private fun Modifier.themeDialogWindowMargin(): Modifier = layout { measurable, 
 }
 
 @Composable
-private fun ThemeDialogSurface(
-    compact: Boolean,
-    fillWindow: Boolean,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val padding = if (compact) MaterialTheme.kmpSpacing.small else THEME_DIALOG_PADDING
+private fun ThemeDialogSurface(fillWindow: Boolean, content: @Composable () -> Unit) {
     MaterialSurface(
         modifier = if (fillWindow) Modifier.fillMaxSize() else Modifier,
         shape = AlertDialogDefaults.shape,
@@ -366,14 +376,167 @@ private fun ThemeDialogSurface(
         tonalElevation = AlertDialogDefaults.TonalElevation,
     ) {
         CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                Column(modifier = Modifier.padding(padding), content = content)
-            }
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium, content)
         }
     }
 }
 
-/** How a [ThemeDialog] with a dialog-owned scroll arranges its padding and actions for a given height. */
+/** The surface padding of a [ThemeDialog]: the standard one, or the small spacing token when [tight]. */
+@Composable
+private fun themeDialogPadding(tight: Boolean): Dp = if (tight) MaterialTheme.kmpSpacing.small else THEME_DIALOG_PADDING
+
+/** The gap between a [ThemeDialog] body and its action row, tightened together with the padding. */
+@Composable
+private fun themeDialogActionsGap(tight: Boolean): Dp =
+    if (tight) MaterialTheme.kmpSpacing.small else THEME_DIALOG_BODY_ACTIONS_GAP
+
+/** The [ThemeDialogBodyScroll.DIALOG] arrangement: a scrolling title and body above pinned or inline actions. */
+@Composable
+private fun ThemeDialogScrollingLayout(
+    title: String,
+    supportingText: String?,
+    confirmAction: ThemeDialogAction,
+    dismissAction: ThemeDialogAction?,
+    tight: Boolean,
+    actionsInline: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = Modifier.padding(themeDialogPadding(tight))) {
+        val inlineActions = if (actionsInline) ThemeDialogInlineActions(confirmAction, dismissAction) else null
+        Box(Modifier.weight(1f, fill = false)) {
+            ThemeDialogBody(
+                title = title,
+                supportingText = supportingText,
+                inlineActions = inlineActions,
+                content = content,
+            )
+        }
+        if (!actionsInline) {
+            ThemeDialogActions(
+                confirmAction = confirmAction,
+                dismissAction = dismissAction,
+                modifier = Modifier.align(Alignment.End).padding(top = themeDialogActionsGap(tight)),
+            )
+        }
+    }
+}
+
+/**
+ * The [ThemeDialogBodyScroll.CALLER] arrangement: header, caller body, and actions in one layout
+ * that pins the header and the actions while the body keeps a usable height, and otherwise scrolls
+ * as a whole (see [themeDialogCallerBodyMaxHeight]). The surface padding is inside the scroll, so
+ * the scrolled content is clipped by the surface edge and not by the padding.
+ */
+@Composable
+private fun ThemeDialogCallerLayout(
+    title: String,
+    supportingText: String?,
+    confirmAction: ThemeDialogAction,
+    dismissAction: ThemeDialogAction?,
+    tight: Boolean,
+    fillWindow: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val spacing = MaterialTheme.kmpSpacing.small
+    val padding = themeDialogPadding(tight)
+    val actionsGap = themeDialogActionsGap(tight)
+    val touchTarget = minimumTouchTargetSize().takeOrElse { THEME_DIALOG_ACTION_MIN_HEIGHT }
+    val minBody = touchTarget * THEME_DIALOG_CALLER_MIN_BODY_TOUCH_TARGETS
+    val density = LocalDensity.current
+    BoxWithConstraints(propagateMinConstraints = true) {
+        val scrollState = rememberScrollState()
+        val dialogFirst = remember(scrollState) { ThemeDialogCallerScrollConnection(scrollState) }
+        val dialogHeight = constraints.maxHeight
+        val measurePolicy = remember(dialogHeight, padding, spacing, minBody, density) {
+            with(density) {
+                ThemeDialogCallerMeasurePolicy(
+                    viewport = dialogHeight - padding.roundToPx() * 2,
+                    gap = spacing.roundToPx(),
+                    minBody = minBody.roundToPx(),
+                )
+            }
+        }
+        Layout(
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                    ThemeDialogHeader(title = title, supportingText = supportingText)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+                ThemeDialogActions(
+                    confirmAction = confirmAction,
+                    dismissAction = dismissAction,
+                    modifier = Modifier.padding(top = actionsGap),
+                )
+            },
+            modifier = Modifier
+                .then(if (fillWindow) Modifier.hideKeyboardOnScroll() else Modifier)
+                .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                .nestedScroll(dialogFirst)
+                .padding(padding),
+            measurePolicy = measurePolicy,
+        )
+    }
+}
+
+/**
+ * Measures the header, the caller's body, and the action row (which carries its top gap) of a
+ * [ThemeDialogBodyScroll.CALLER] dialog inside a vertical scroll, so its own height is unbounded and
+ * [viewport] is the height the dialog really has. The header and the actions take their full height
+ * first; the body then gets [themeDialogCallerBodyMaxHeight]. When that sum fits [viewport] nothing
+ * scrolls; when it does not, the layout is taller than [viewport] and the scroll around it moves.
+ */
+private class ThemeDialogCallerMeasurePolicy(
+    private val viewport: Int,
+    private val gap: Int,
+    private val minBody: Int,
+) : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val header = measurables[0].measure(loose)
+        val actions = measurables[2].measure(loose)
+        val bodyMaxHeight = themeDialogCallerBodyMaxHeight(viewport, header.height, actions.height, gap, minBody)
+        val body = measurables[1].measure(loose.copy(maxHeight = bodyMaxHeight))
+        val bodyTop = header.height + if (body.height > 0) gap else 0
+        val width = maxOf(header.width, body.width, actions.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (bodyTop + body.height + actions.height).coerceAtLeast(constraints.minHeight)
+        return layout(width, height) {
+            header.placeRelative(0, 0)
+            body.placeRelative(0, bodyTop)
+            actions.placeRelative(width - actions.width, bodyTop + body.height)
+        }
+    }
+}
+
+/**
+ * The most height, in pixels, a [ThemeDialogBodyScroll.CALLER] body may take. [viewport] is the
+ * dialog's height inside its padding, [header] the title and supporting text, [actions] the action
+ * row with the gap above it, and [gap] the space between the header and the body.
+ *
+ * While the pinned header and actions leave at least [minBody], the body gets everything they leave
+ * and the dialog does not scroll. Below that the header no longer counts: the body gets what the
+ * actions alone leave, and never less than [minBody], so the dialog becomes taller than [viewport]
+ * and scrolls as a whole. Scrolled to its end it then shows the body and the actions together when
+ * they fit. The result is never negative and never unbounded, which a lazy list in the body requires.
+ */
+internal fun themeDialogCallerBodyMaxHeight(viewport: Int, header: Int, actions: Int, gap: Int, minBody: Int): Int {
+    val pinned = viewport - header - gap - actions
+    return if (pinned >= minBody) pinned else max(minBody, viewport - actions).coerceAtLeast(0)
+}
+
+/**
+ * Gives an upward drag or fling on the caller's scrollable to the dialog's own scroll first, so the
+ * title scrolls away and the actions come into view before the list moves. A downward one goes to
+ * the list first and reaches the dialog through the ordinary nested scroll once the list is at its
+ * start. It does nothing while the dialog is not scrollable, because [state] then has no range.
+ */
+private class ThemeDialogCallerScrollConnection(private val state: ScrollState) : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (available.y >= 0f) return Offset.Zero
+        return Offset(0f, -state.dispatchRawDelta(-available.y))
+    }
+}
+
+/** How a [ThemeDialog] arranges its padding and actions for a given height. */
 internal enum class ThemeDialogLayout {
     /** Standard padding, actions pinned below the scrolling body. */
     PINNED,
@@ -381,13 +544,16 @@ internal enum class ThemeDialogLayout {
     /** Tightened padding, actions still pinned; used when the standard padding would crowd the body. */
     PINNED_TIGHT,
 
-    /** Tightened padding, actions at the end of the scrolling region; used when pinned actions cannot fit. */
+    /**
+     * Tightened padding and a dialog that fills the window; used when pinned actions cannot fit. A
+     * dialog-owned scroll then puts the actions at the end of its scrolling region.
+     */
     INLINE,
 }
 
 /**
- * Picks the [ThemeDialogLayout] for a dialog-owned scroll from the height left by the safe-drawing
- * insets. [BasicAlertDialog] keeps a margin around its content, so that is taken off before sizing.
+ * Picks the [ThemeDialogLayout] from the height left by the safe-drawing insets, for both scroll
+ * owners. [BasicAlertDialog] keeps a margin around its content, so that is taken off before sizing.
  * The standard layout needs room for a usable body; the tightened pinned layout needs only the
  * action row, which keeps Save and Cancel in view above a soft keyboard at normal font scales; below
  * that the actions scroll with the body so a large font scale cannot clip their labels. The action
@@ -417,6 +583,10 @@ private val THEME_DIALOG_ACTION_MIN_HEIGHT = 48.dp
 private val THEME_DIALOG_ACTION_LINE_HEIGHT = 28.dp
 private val THEME_DIALOG_BODY_MIN_HEIGHT = 40.dp
 
+// The least height a caller-scrolled body keeps, in minimum touch targets: two rows of a list stay
+// visible and tappable. A judgement value; below it the dialog scrolls as a whole.
+private const val THEME_DIALOG_CALLER_MIN_BODY_TOUCH_TARGETS = 2
+
 private class ThemeDialogInlineActions(val confirm: ThemeDialogAction, val dismiss: ThemeDialogAction?)
 
 /** Who owns the vertical scrolling of a [ThemeDialog] body. */
@@ -424,7 +594,12 @@ public enum class ThemeDialogBodyScroll {
     /** The dialog scrolls its body. Use for short forms; do not place a vertical lazy list inside. */
     DIALOG,
 
-    /** The caller scrolls inside a bounded body, for lazy lists and other scrollables. */
+    /**
+     * The caller scrolls inside a bounded body, for lazy lists and other scrollables. The title and
+     * the actions stay pinned while they leave the body at least two minimum touch targets of height.
+     * When they leave less, the whole dialog scrolls and the body keeps at least that height, so the
+     * caller's scrollable is never squeezed to nothing.
+     */
     CALLER,
 }
 
@@ -460,31 +635,58 @@ public data class ThemeDialogAction(
     public val emphasis: ThemeDialogActionEmphasis? = null,
 )
 
+/** The title and the optional supporting text, emitted into the caller's column so its gap applies. */
+@Composable
+private fun ThemeDialogHeader(title: String, supportingText: String?) {
+    val headerGap = Modifier.padding(bottom = MaterialTheme.kmpSpacing.small)
+    Text(
+        text = title,
+        modifier = (if (supportingText == null) headerGap else Modifier).semantics { heading() },
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.headlineSmall,
+    )
+    if (supportingText != null) {
+        Text(
+            text = supportingText,
+            modifier = headerGap,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** The dismiss and confirm buttons in an end-aligned row that wraps when they do not fit one line. */
+@Composable
+private fun ThemeDialogActions(
+    confirmAction: ThemeDialogAction,
+    dismissAction: ThemeDialogAction?,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(THEME_DIALOG_ACTION_SPACING, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(THEME_DIALOG_ACTION_ROW_SPACING),
+    ) {
+        dismissAction?.let { ThemeDialogActionButton(it, ThemeDialogActionEmphasis.SECONDARY) }
+        ThemeDialogActionButton(confirmAction, ThemeDialogActionEmphasis.PRIMARY)
+    }
+}
+
 @Composable
 private fun ThemeDialogBody(
     title: String,
     supportingText: String?,
-    bodyScroll: ThemeDialogBodyScroll,
     inlineActions: ThemeDialogInlineActions?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val gap = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small)
-    val body: @Composable ColumnScope.() -> Unit = {
-        val headerGap = Modifier.padding(bottom = MaterialTheme.kmpSpacing.small)
-        Text(
-            text = title,
-            modifier = (if (supportingText == null) headerGap else Modifier).semantics { heading() },
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        if (supportingText != null) {
-            Text(
-                text = supportingText,
-                modifier = headerGap,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+    Column(
+        modifier = Modifier
+            .then(if (inlineActions != null) Modifier.hideKeyboardOnScroll() else Modifier)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = gap,
+    ) {
+        ThemeDialogHeader(title = title, supportingText = supportingText)
         content()
         if (inlineActions != null) {
             FlowRow(
@@ -496,17 +698,6 @@ private fun ThemeDialogBody(
                 ThemeDialogActionButton(inlineActions.confirm, ThemeDialogActionEmphasis.PRIMARY)
             }
         }
-    }
-    when (bodyScroll) {
-        ThemeDialogBodyScroll.DIALOG -> Column(
-            modifier = Modifier
-                .then(if (inlineActions != null) Modifier.hideKeyboardOnScroll() else Modifier)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = gap,
-            content = body,
-        )
-
-        ThemeDialogBodyScroll.CALLER -> Column(verticalArrangement = gap, content = body)
     }
 }
 

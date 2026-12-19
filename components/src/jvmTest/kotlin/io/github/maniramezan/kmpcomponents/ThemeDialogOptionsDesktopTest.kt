@@ -14,10 +14,12 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -200,13 +202,16 @@ class ThemeDialogOptionsDesktopTest {
             onNode(hasText(CONFIRM) and hasClickAction()).assertIsDisplayed()
         }
 
+    // Tall enough for the body to keep its minimum height below the pinned title and supporting text.
     @Test
     fun `supporting text stays pinned with the title in caller scroll mode`() =
-        runDesktopComposeUiTest(width = NARROW_WIDTH, height = SHORT_HEIGHT) {
+        runDesktopComposeUiTest(width = NARROW_WIDTH, height = CALLER_PINNED_HEIGHT) {
             setContent { KmpTheme { SupportingDialog(rows = ROWS, bodyScroll = ThemeDialogBodyScroll.CALLER) } }
             onNodeWithText(TITLE).assertIsDisplayed()
             onNodeWithText(SUPPORTING).assertIsDisplayed()
+            onNodeWithText("Body").assertIsDisplayed()
             onNode(hasText(CONFIRM) and hasClickAction()).assertIsDisplayed()
+            onAllNodes(hasScrollAction()).assertCountEquals(1)
         }
 
     private fun emphasisLook(emphasis: ThemeDialogActionEmphasis): EmphasisLook {
@@ -263,6 +268,7 @@ class ThemeDialogOptionsDesktopTest {
         const val WIDE_HEIGHT = 768
         const val NARROW_WIDTH = 480
         const val SHORT_HEIGHT = 240
+        const val CALLER_PINNED_HEIGHT = 400
         const val VERY_TIGHT_HEIGHT = 80
         const val LARGE_WIDTH = 640
         const val LARGE_HEIGHT = 480

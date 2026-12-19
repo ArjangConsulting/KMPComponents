@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -245,8 +246,10 @@ class ThemeDialogContentDesktopTest {
             onNodeWithText("Save").assertIsDisplayed()
         }
 
+    // The title and the action cannot both stay pinned here, so the dialog scrolls as a whole and
+    // the list keeps a usable height. ThemeDialogCallerScrollDesktopTest covers the layout in detail.
     @Test
-    fun `caller owned scroll keeps its actions pinned at a very small height and double font scale`() =
+    fun `caller owned scroll reaches its list and action by scrolling at a very small height and double font scale`() =
         runDesktopComposeUiTest(width = SMALL_WIDTH, height = VERY_TIGHT_HEIGHT) {
             setContent {
                 val density = LocalDensity.current
@@ -261,7 +264,13 @@ class ThemeDialogContentDesktopTest {
                     }
                 }
             }
-            onNodeWithText("Choose").assertIsDisplayed()
+            val list = onNode(hasScrollToIndexAction())
+            list.performScrollTo()
+            onNodeWithText("Option 0").assertIsDisplayed()
+            val listHeight = list.fetchSemanticsNode().size.height
+            val minimum = with(density) { CALLER_MIN_BODY.toPx() }
+            assertTrue(listHeight >= minimum, "the list is $listHeight px tall but needs $minimum")
+            onNode(hasText("Choose") and hasClickAction()).performScrollTo().assertIsDisplayed()
         }
 
     @Test
@@ -335,5 +344,6 @@ class ThemeDialogContentDesktopTest {
         const val LARGE_HEIGHT = 480
         const val ROWS = 60
         const val FILLS_WIDTH_FRACTION = 0.9f
+        val CALLER_MIN_BODY = 96.dp
     }
 }
