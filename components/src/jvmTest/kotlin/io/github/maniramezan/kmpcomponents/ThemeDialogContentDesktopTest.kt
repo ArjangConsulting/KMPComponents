@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -17,7 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -90,6 +93,78 @@ class ThemeDialogContentDesktopTest {
             onNodeWithText("Save").assertIsDisplayed()
         }
 
+    // A landscape phone with the keyboard open at 200% text: the window is shorter than the actions.
+    @Test
+    fun `dialog owned scroll shows whole action labels at double font scale and a very small height`() {
+        val roomy = actionHeights(LARGE_HEIGHT)
+        val tight = actionHeights(VERY_TIGHT_HEIGHT)
+        assertTrue(roomy.isNotEmpty() && roomy.keys == tight.keys, "actions missing: $roomy vs $tight")
+        roomy.forEach { (label, full) ->
+            val (button, text) = tight.getValue(label)
+            assertTrue(button >= full.first, "$label button is $button px tall but needs ${full.first}")
+            assertTrue(text >= full.second, "$label label is $text px tall but needs ${full.second}")
+        }
+    }
+
+    private fun actionHeights(height: Int): Map<String, Pair<Float, Float>> {
+        val heights = mutableMapOf<String, Pair<Float, Float>>()
+        runDesktopComposeUiTest(width = SMALL_WIDTH, height = height) {
+            setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    KmpTheme {
+                        ThemeDialog(
+                            title = "Add endpoint",
+                            onDismissRequest = {},
+                            confirmAction = ThemeDialogAction("Save", {}),
+                            dismissAction = ThemeDialogAction("Cancel", {}),
+                        ) {
+                            FormTextField(value = "", onValueChange = {}, label = "Host")
+                            Text("Last row")
+                        }
+                    }
+                }
+            }
+            listOf("Save", "Cancel").forEach { label ->
+                val button = onNode(hasText(label) and hasClickAction())
+                if (runCatching { button.assertIsDisplayed() }.isFailure) button.performScrollTo()
+                button.assertIsDisplayed()
+                val buttonHeight = button.fetchSemanticsNode().boundsInRoot.height
+                val textHeight = onNode(hasText(label), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+                heights[label] = buttonHeight to textHeight
+            }
+        }
+        return heights
+    }
+
+    @Test
+    fun `actions stay pinned at normal heights and move inline only when the window is too short`() {
+        assertFalse(themeDialogActionsInline(availableHeight = 320.dp, fontScale = 1f))
+        assertFalse(themeDialogActionsInline(availableHeight = 150.dp, fontScale = 1f))
+        assertFalse(themeDialogActionsInline(availableHeight = 320.dp, fontScale = 2f))
+        assertTrue(themeDialogActionsInline(availableHeight = 80.dp, fontScale = 1f))
+        assertTrue(themeDialogActionsInline(availableHeight = 160.dp, fontScale = 2f))
+    }
+
+    @Test
+    fun `caller owned scroll keeps its actions pinned at a very small height and double font scale`() =
+        runDesktopComposeUiTest(width = SMALL_WIDTH, height = VERY_TIGHT_HEIGHT) {
+            setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    KmpTheme {
+                        ThemeDialog(
+                            title = "Pick one",
+                            onDismissRequest = {},
+                            confirmAction = ThemeDialogAction("Choose", {}),
+                            bodyScroll = ThemeDialogBodyScroll.CALLER,
+                        ) { LazyColumn { items((0 until ROWS).toList()) { Text("Option $it") } } }
+                    }
+                }
+            }
+            onNodeWithText("Choose").assertIsDisplayed()
+        }
+
     @Test
     fun `caller owned scroll keeps actions reachable and scrolls a lazy list at a small height`() =
         runDesktopComposeUiTest(width = SMALL_WIDTH, height = SMALL_HEIGHT) {
@@ -155,6 +230,7 @@ class ThemeDialogContentDesktopTest {
         const val SMALL_WIDTH = 480
         const val SMALL_HEIGHT = 320
         const val TIGHT_HEIGHT = 150
+        const val VERY_TIGHT_HEIGHT = 80
         const val LARGE_WIDTH = 640
         const val LARGE_HEIGHT = 480
         const val ROWS = 60

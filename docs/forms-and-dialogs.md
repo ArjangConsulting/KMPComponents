@@ -36,16 +36,18 @@ hoisted `remember`) so closing the dialog on success and reopening it starts fro
 
 ## Scroll ownership
 
-The actions never scroll, and the dialog is laid out inside the safe-drawing insets (the soft keyboard
-and system bars), so the buttons stay reachable on a short window, with the keyboard open in
-landscape too, and at 200% text. The title scrolls with the body in `DIALOG` mode, so when the space
-is too small for title, body, and actions together the title is what scrolls away. `bodyScroll` says
-who owns that scroll:
+The dialog is laid out inside the safe-drawing insets (the soft keyboard and system bars), so it
+shrinks to the space they leave and the actions stay reachable on a short window, with the keyboard
+open in landscape too, and at 200% text. The actions are pinned below the body and the title scrolls
+with the body in `DIALOG` mode. When the space is too short for the title, a usable body, and the
+actions together (the limit grows with the font scale), a `DIALOG` dialog moves the actions to the end
+of the scrolling region and tightens its padding, so the labels keep their full height and are reached
+by scrolling instead of being clipped. `bodyScroll` says who owns that scroll:
 
 | `bodyScroll` | Use for | Rule |
 | --- | --- | --- |
 | `ThemeDialogBodyScroll.DIALOG` (default) | Short forms: a few fields and messages. | The dialog wraps the body in one vertical scroll. Do not put a `LazyColumn`, or any other unbounded vertical scrollable, inside. |
-| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The title and body are bounded but do not scroll; the title stays pinned. Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
+| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The title and body are bounded but do not scroll; the title and the actions stay pinned at every height. Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
 
 Never nest a vertically scrolling parent around a lazy list; Compose cannot measure the list with
 infinite height. Pick exactly one owner.
