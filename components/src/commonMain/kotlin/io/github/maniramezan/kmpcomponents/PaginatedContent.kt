@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,7 +112,7 @@ public fun PaginatedContent(
 ) {
     if (pages.isEmpty()) return
     val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, pages.lastIndex)) { pages.size }
-    PaginatedContent(
+    PaginatedPager(
         pages = pages,
         pagerState = pagerState,
         modifier = modifier,
@@ -136,19 +137,29 @@ public fun PaginatedContent(
  * stops reporting, and passing a lambda again reports the then-settled page once more. The index
  * is always a valid index into [pages]; see the count contract below.
  *
- * **Count contract.** [pages] and [PagerState.pageCount] describe the same pages, so keep them equal.
- * When the list can change, make the pager's count follow it by reading the list in the count lambda:
+ * **Count contract.** [pages] and [PagerState.pageCount] describe the same pages, so they must stay
+ * equal. When the list can change, make the pager's count follow it by reading the list in the count
+ * lambda:
  * ```
  * val pages by viewModel.pages
  * val pagerState = rememberPagerState { pages.size }
  * PaginatedContent(pages = pages, pagerState = pagerState) { index, page -> /* ... */ }
  * ```
- * The two can disagree for a moment while the list and the pager update in separate frames, and
- * this function stays safe then: it never indexes [pages] out of range. A pager page past the end
- * of [pages] shows no content, the footer counts only pages that exist in both ([pages] and the
- * pager), its position is clamped to the last of them, and [onPageChanged] reports the settled page
- * clamped to the last index of [pages]. A [pages] list that is empty renders nothing. A mismatch
- * that lasts is a caller bug and is not reported separately.
+ * A count that stays different from [pages] is a programming error and fails loudly: when the two
+ * still differ a couple of frames after the mismatch appeared, composition throws an
+ * [IllegalStateException] that names both counts and the fix (`pageCount = { pages.size }`). An
+ * empty [pages] list is checked the same way, so a pager that reports pages over an empty list
+ * fails too; use a count of `0` while there is nothing to show.
+ *
+ * The two can legitimately disagree for a single frame while the list and the pager update in
+ * separate frames, and this function stays safe then: it never indexes [pages] out of range. A pager
+ * page past the end of [pages] shows no content, the footer counts only pages that exist in both
+ * ([pages] and the pager), its position is clamped to the last of them, and [onPageChanged] reports
+ * the settled page clamped to the last index of [pages]. A [pages] list that is empty renders
+ * nothing.
+ *
+ * @throws IllegalStateException when [PagerState.pageCount] and [pages] still differ after the
+ *   transient frame has passed.
  */
 @Composable
 public fun PaginatedContent(
@@ -163,6 +174,40 @@ public fun PaginatedContent(
     pagePositionDescription: ((pageIndex: Int, pageCount: Int) -> String)? = null,
     pageTitle: @Composable (pageIndex: Int, page: PaginationPage, progress: Float) -> Unit =
         { _, page, progress -> DefaultPageTitle(page.title, progress) },
+    pageContent: @Composable PagerScope.(pageIndex: Int, page: PaginationPage) -> Unit,
+) {
+    VerifyPageCount(pageListSize = pages.size, pagerState = pagerState)
+    PaginatedPager(
+        pages = pages,
+        pagerState = pagerState,
+        modifier = modifier,
+        titleAlignment = titleAlignment,
+        direction = direction,
+        footerStyle = footerStyle,
+        showScrollHint = showScrollHint,
+        onPageChanged = onPageChanged,
+        pagePositionDescription = pagePositionDescription,
+        pageTitle = pageTitle,
+        pageContent = pageContent,
+    )
+}
+
+/**
+ * The shared layout. Out-of-range pages render nothing so a one-frame count mismatch cannot index
+ * past [pages]; the persistent case is rejected by [VerifyPageCount] before this runs.
+ */
+@Composable
+private fun PaginatedPager(
+    pages: List<PaginationPage>,
+    pagerState: PagerState,
+    modifier: Modifier,
+    titleAlignment: PageTitleAlignment,
+    direction: PageDirection,
+    footerStyle: PageFooterStyle,
+    showScrollHint: Boolean,
+    onPageChanged: ((Int) -> Unit)?,
+    pagePositionDescription: ((pageIndex: Int, pageCount: Int) -> String)?,
+    pageTitle: @Composable (pageIndex: Int, page: PaginationPage, progress: Float) -> Unit,
     pageContent: @Composable PagerScope.(pageIndex: Int, page: PaginationPage) -> Unit,
 ) {
     if (pages.isEmpty()) return
@@ -245,6 +290,40 @@ private fun ClampedPageIndicator(
         pagePositionDescription = pagePositionDescription,
     )
 }
+
+/**
+ * Fails when a caller-owned pager's count and the page list still differ after the frames in which a
+ * list and a pager can legitimately update separately. The check runs in an effect, so the error is
+ * thrown on the composition's coroutine and crashes it instead of being swallowed. The effect only
+ * exists while the counts differ and is disposed as soon as they match, which skips a mismatch that
+ * resolves within the grace frames. The library-owned overload never calls this: its pager count is
+ * the list size by construction.
+ */
+@Composable
+private fun VerifyPageCount(pageListSize: Int, pagerState: PagerState) {
+    val pagerCount = pagerState.pageCount
+    if (pagerCount != pageListSize) {
+        LaunchedEffect(pagerState, pageListSize, pagerCount) {
+            repeat(PAGE_COUNT_GRACE_FRAMES) { withFrameNanos { } }
+            checkPageCountsMatch(pageListSize, pagerState.pageCount)
+        }
+    }
+}
+
+/**
+ * Throws an [IllegalStateException] naming both counts when [pageListSize] and [pagerPageCount]
+ * differ. The persistent-mismatch rule of [PaginatedContent]'s count contract.
+ */
+internal fun checkPageCountsMatch(pageListSize: Int, pagerPageCount: Int) {
+    check(pageListSize == pagerPageCount) {
+        "PaginatedContent was given $pageListSize pages but its PagerState.pageCount is $pagerPageCount. " +
+            "The two must describe the same pages; pass pageCount = { pages.size } to rememberPagerState " +
+            "so the pager's count follows the page list."
+    }
+}
+
+/** Frames a list-versus-pager mismatch may last before it counts as a persistent caller bug. */
+private const val PAGE_COUNT_GRACE_FRAMES = 2
 
 private const val SCROLL_HINT_FRACTION = 0.25f
 
