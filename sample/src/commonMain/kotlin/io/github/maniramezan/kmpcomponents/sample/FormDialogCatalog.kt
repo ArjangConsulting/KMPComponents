@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -27,15 +28,17 @@ private const val SAVE_MILLIS = 1_500L
 
 /**
  * A form inside [ThemeDialog]: a field, a validation error, and a simulated save that blocks
- * dismissal and disables both actions while it runs.
+ * dismissal and disables both actions while it runs. The dialog's visibility, the typed host, and
+ * the result survive configuration changes such as rotation; an in-flight simulated save does not,
+ * so it simply ends and the dialog stays open.
  */
 @Composable
 internal fun FormDialogDemo() {
-    var showDialog by remember { mutableStateOf(false) }
-    var host by remember { mutableStateOf("") }
-    var showError by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    var host by rememberSaveable { mutableStateOf("") }
+    var showError by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val hostError = if (showError && !isValidHost(host)) "Enter a host such as api.example.test" else null
 

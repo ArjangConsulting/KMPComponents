@@ -66,6 +66,30 @@ class ThemeDialogContentDesktopTest {
             onNodeWithText("Row ${ROWS - 1}").performScrollTo().assertIsDisplayed()
         }
 
+    // A landscape phone with the soft keyboard open leaves roughly this much height for the dialog.
+    @Test
+    fun `dialog owned scroll keeps actions reachable at a height too small for title body and actions`() =
+        runDesktopComposeUiTest(width = SMALL_WIDTH, height = TIGHT_HEIGHT) {
+            setContent {
+                KmpTheme {
+                    ThemeDialog(
+                        title = "Add endpoint",
+                        onDismissRequest = {},
+                        confirmAction = ThemeDialogAction("Save", {}),
+                        dismissAction = ThemeDialogAction("Cancel", {}),
+                    ) {
+                        FormTextField(value = "", onValueChange = {}, label = "Host")
+                        Text("Last row")
+                    }
+                }
+            }
+            onNodeWithText("Save").assertIsDisplayed()
+            onNodeWithText("Cancel").assertIsDisplayed()
+            onNodeWithText("Host").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Last row").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Save").assertIsDisplayed()
+        }
+
     @Test
     fun `caller owned scroll keeps actions reachable and scrolls a lazy list at a small height`() =
         runDesktopComposeUiTest(width = SMALL_WIDTH, height = SMALL_HEIGHT) {
@@ -130,6 +154,7 @@ class ThemeDialogContentDesktopTest {
     private companion object {
         const val SMALL_WIDTH = 480
         const val SMALL_HEIGHT = 320
+        const val TIGHT_HEIGHT = 150
         const val LARGE_WIDTH = 640
         const val LARGE_HEIGHT = 480
         const val ROWS = 60

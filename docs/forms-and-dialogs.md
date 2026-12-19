@@ -36,13 +36,16 @@ hoisted `remember`) so closing the dialog on success and reopening it starts fro
 
 ## Scroll ownership
 
-The title and the actions never scroll; only the body does, so the buttons stay reachable on a short
-window, with the keyboard open, and at 200% text. `bodyScroll` says who owns that scroll:
+The actions never scroll, and the dialog is laid out inside the safe-drawing insets (the soft keyboard
+and system bars), so the buttons stay reachable on a short window, with the keyboard open in
+landscape too, and at 200% text. The title scrolls with the body in `DIALOG` mode, so when the space
+is too small for title, body, and actions together the title is what scrolls away. `bodyScroll` says
+who owns that scroll:
 
 | `bodyScroll` | Use for | Rule |
 | --- | --- | --- |
 | `ThemeDialogBodyScroll.DIALOG` (default) | Short forms: a few fields and messages. | The dialog wraps the body in one vertical scroll. Do not put a `LazyColumn`, or any other unbounded vertical scrollable, inside. |
-| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The body is bounded but does not scroll. Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
+| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The title and body are bounded but do not scroll; the title stays pinned. Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
 
 Never nest a vertically scrolling parent around a lazy list; Compose cannot measure the list with
 infinite height. Pick exactly one owner.

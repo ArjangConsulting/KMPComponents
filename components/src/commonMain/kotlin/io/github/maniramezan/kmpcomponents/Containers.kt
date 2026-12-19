@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -147,15 +150,21 @@ public fun ThemeDialog(
  * three; the dialog then does not ask to close. [dismissAction] is a separate, ordinary button.
  * Disable it with [ThemeDialogAction.enabled] when it should not be pressed either.
  *
- * **Scrolling.** The body is the only region that scrolls; the title and actions stay in view, so
- * the actions remain reachable at small window heights and at large font scales. [bodyScroll]
- * chooses who owns the vertical scroll:
- * - [ThemeDialogBodyScroll.DIALOG] (default): the dialog wraps [content] in a vertically
- *   scrolling column. Use it for short forms. Do not put a lazy list, or anything else that
- *   scrolls vertically without a bounded height, in this mode.
- * - [ThemeDialogBodyScroll.CALLER]: [content] is placed in a bounded, non-scrolling column. Put a
- *   `LazyColumn` or another scrollable in it, and give it `Modifier.weight(1f, fill = false)`
- *   when it should shrink to its content.
+ * **Height.** The dialog is laid out inside the window's safe-drawing insets, which include the
+ * soft keyboard, so it shrinks to the space the keyboard and system bars leave and the actions
+ * stay visible while the keyboard is open, in landscape too. The actions are always pinned. When
+ * the space is too small for the title, the body, and the actions together, the title scrolls
+ * away with the body rather than pushing the actions out of view.
+ *
+ * **Scrolling.** [bodyScroll] chooses who owns the vertical scroll of the region above the
+ * actions, so the actions remain reachable at small window heights and at large font scales:
+ * - [ThemeDialogBodyScroll.DIALOG] (default): the dialog wraps the title and [content] in a
+ *   vertically scrolling column. Use it for short forms. Do not put a lazy list, or anything else
+ *   that scrolls vertically without a bounded height, in this mode.
+ * - [ThemeDialogBodyScroll.CALLER]: the title and [content] are placed in a bounded,
+ *   non-scrolling column. Put a `LazyColumn` or another scrollable in it, and give it
+ *   `Modifier.weight(1f, fill = false)` when it should shrink to its content. The title stays
+ *   pinned, so a window too small for the title and the actions clips the scrollable first.
  *
  * The title is a heading. [content] gets the standard small gap between its children, which size
  * to their content; give form fields and messages `Modifier.fillMaxWidth()` to fill the dialog. For
@@ -183,10 +192,9 @@ public fun ThemeDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (dismissible) onDismissRequest() },
-        modifier = modifier,
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).then(modifier),
         properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible),
-        title = { Text(title, modifier = Modifier.semantics { heading() }) },
-        text = { ThemeDialogBody(bodyScroll, content) },
+        text = { ThemeDialogBody(title, bodyScroll, content) },
         confirmButton = { ThemeDialogActionButton(confirmAction, ThemeDialogActionEmphasis.PRIMARY) },
         dismissButton = dismissAction?.let { action ->
             { ThemeDialogActionButton(action, ThemeDialogActionEmphasis.SECONDARY) }
@@ -227,16 +235,29 @@ public data class ThemeDialogAction(
 )
 
 @Composable
-private fun ThemeDialogBody(bodyScroll: ThemeDialogBodyScroll, content: @Composable ColumnScope.() -> Unit) {
+private fun ThemeDialogBody(
+    title: String,
+    bodyScroll: ThemeDialogBodyScroll,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val gap = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small)
+    val body: @Composable ColumnScope.() -> Unit = {
+        Text(
+            text = title,
+            modifier = Modifier.padding(bottom = MaterialTheme.kmpSpacing.small).semantics { heading() },
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        content()
+    }
     when (bodyScroll) {
         ThemeDialogBodyScroll.DIALOG -> Column(
             modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = gap,
-            content = content,
+            content = body,
         )
 
-        ThemeDialogBodyScroll.CALLER -> Column(verticalArrangement = gap, content = content)
+        ThemeDialogBodyScroll.CALLER -> Column(verticalArrangement = gap, content = body)
     }
 }
 
