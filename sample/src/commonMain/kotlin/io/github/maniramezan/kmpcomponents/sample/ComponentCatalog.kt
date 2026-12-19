@@ -170,20 +170,37 @@ internal enum class CatalogSection(val label: String) {
 @Composable
 internal fun CatalogExamples(section: CatalogSection) {
     when (section) {
-        CatalogSection.FORMS -> ProviderSection()
+        CatalogSection.FORMS -> {
+            ProviderSection()
+            ProviderModesDemo()
+        }
+
         CatalogSection.ESSENTIALS -> EssentialsSection()
+
         CatalogSection.ACTIONS -> ActionsSection()
+
         CatalogSection.CHOICES -> ChoicesSection()
+
         CatalogSection.CONTAINERS -> ContainersSection()
+
         CatalogSection.NAVIGATION_BARS -> NavigationBarsSection()
+
         CatalogSection.ASSISTANT -> AssistantSection()
+
         CatalogSection.QUESTIONNAIRE -> QuestionnaireSection()
+
         CatalogSection.DESKTOP -> DesktopSection()
+
         CatalogSection.IMAGES -> ImageSection()
+
         CatalogSection.STATUS -> StatusSection()
+
         CatalogSection.NAVIGATION -> NavigationSection()
+
         CatalogSection.SELECTION -> SelectionSection()
+
         CatalogSection.SPLIT_PANE -> SplitPaneSection()
+
         CatalogSection.DIALOG -> DialogSection()
     }
 }

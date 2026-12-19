@@ -150,4 +150,79 @@ class ProviderConfigurationTest {
         assertEquals("req", labels.messageFor(ProviderConfigurationError.REQUIRED))
         assertEquals("url", labels.messageFor(ProviderConfigurationError.INVALID_URL))
     }
+
+    private val identityModes = ProviderIdentitySource.entries
+    private val keyModes = ApiKeyRequirement.entries
+
+    private fun modeOf(identity: ProviderIdentitySource, apiKey: ApiKeyRequirement) =
+        ProviderConfigurationMode(identity = identity, apiKey = apiKey)
+
+    @Test
+    fun `default mode matches the legacy validation`() {
+        val blank = ProviderConfigurationState()
+        assertEquals(blank.validate(), blank.validate(ProviderConfigurationMode()))
+        assertEquals(
+            blank.validate(apiKeyRequired = false),
+            blank.validate(ProviderConfigurationMode(apiKey = ApiKeyRequirement.OPTIONAL)),
+        )
+        assertEquals(ProviderIdentitySource.EDITABLE, ProviderConfigurationMode().identity)
+        assertEquals(ApiKeyRequirement.REQUIRED, ProviderConfigurationMode().apiKey)
+    }
+
+    @Test
+    fun `every mode validates exactly its visible fields on a blank state`() {
+        val blank = ProviderConfigurationState()
+        for (identity in identityModes) {
+            for (key in keyModes) {
+                val expected = buildMap {
+                    if (identity == ProviderIdentitySource.EDITABLE) {
+                        put(ProviderConfigurationField.PROVIDER_NAME, ProviderConfigurationError.REQUIRED)
+                    }
+                    put(ProviderConfigurationField.BASE_URL, ProviderConfigurationError.REQUIRED)
+                    put(ProviderConfigurationField.MODEL, ProviderConfigurationError.REQUIRED)
+                    if (key == ApiKeyRequirement.REQUIRED) {
+                        put(ProviderConfigurationField.API_KEY, ProviderConfigurationError.REQUIRED)
+                    }
+                }
+                val mode = modeOf(identity, key)
+                assertEquals(expected, blank.validate(mode), "$identity $key")
+                assertEquals(expected.isEmpty(), blank.isValid(mode), "$identity $key")
+            }
+        }
+    }
+
+    @Test
+    fun `hidden fields never block a complete form whatever they hold`() {
+        val base = complete.copy(providerName = "", apiKey = "")
+        assertTrue(base.isValid(modeOf(ProviderIdentitySource.EXTERNAL, ApiKeyRequirement.HIDDEN)))
+        assertTrue(base.isValid(modeOf(ProviderIdentitySource.EXTERNAL, ApiKeyRequirement.OPTIONAL)))
+        assertFalse(base.isValid(modeOf(ProviderIdentitySource.EXTERNAL, ApiKeyRequirement.REQUIRED)))
+        assertFalse(base.isValid(modeOf(ProviderIdentitySource.EDITABLE, ApiKeyRequirement.HIDDEN)))
+    }
+
+    @Test
+    fun `an invalid url still blocks in every mode`() {
+        val state = complete.copy(baseUrl = "example.com")
+        for (identity in identityModes) {
+            for (key in keyModes) {
+                assertEquals(
+                    mapOf(ProviderConfigurationField.BASE_URL to ProviderConfigurationError.INVALID_URL),
+                    state.validate(modeOf(identity, key)),
+                    "$identity $key",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `validation never alters or prints a hidden value`() {
+        val sentinel = "SENTINEL-c1d2"
+        val state = complete.copy(providerName = sentinel, apiKey = sentinel)
+        val mode = modeOf(ProviderIdentitySource.EXTERNAL, ApiKeyRequirement.HIDDEN)
+        val errors = state.validate(mode)
+        assertTrue(errors.isEmpty())
+        assertFalse(sentinel in errors.toString())
+        assertFalse(sentinel in state.toString())
+        assertFalse(sentinel in mode.toString())
+    }
 }
