@@ -63,6 +63,26 @@ The image artifact has the same targets as the core library. On the web there is
 On Android, network images need `<uses-permission android:name="android.permission.INTERNET" />`
 in the app manifest. Both artifacts share one version.
 
+## Compatibility
+
+The current source builds with the toolchain below, from `gradle/libs.versions.toml`. Each
+GitHub release opens with a **Compatibility** section naming the Kotlin and Compose Multiplatform
+versions that release was built with and the previous release's, so a toolchain move is visible
+before you upgrade.
+
+| Component | Version |
+| --- | --- |
+| Kotlin | 2.5.0 |
+| Compose Multiplatform | 1.12.2 |
+| Compose Material 3 | 1.9.0 |
+| Android Gradle plugin | 9.1.1 (compileSdk 37, minSdk 26) |
+| JVM bytecode | 17 |
+
+Use the same Kotlin version or newer. The published artifacts depend on the kotlin-stdlib they were
+built with, so Gradle upgrades an older project's kotlin-stdlib to that version. JVM and Android
+projects one Kotlin minor release behind may still compile, but that setup is not tested. For iOS
+and Wasm targets, an older Kotlin compiler is not guaranteed to read klibs built by a newer one.
+
 ## Quick start
 
 ```kotlin
