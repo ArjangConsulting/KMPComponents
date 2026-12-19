@@ -69,7 +69,10 @@ public fun ThemeListItem(
     }
 }
 
-/** A full-width `LazyColumn` with the standard vertical padding. */
+/**
+ * A full-width `LazyColumn` with the standard vertical padding. It adds no item spacing; for gaps
+ * between items use `LazyColumn` directly with `Arrangement.spacedBy(MaterialTheme.kmpSpacing.small)`.
+ */
 @Composable
 public fun LazyList(
     modifier: Modifier = Modifier,
