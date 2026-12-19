@@ -43,7 +43,12 @@ with the body in `DIALOG` mode. When the space cannot fit a usable body, a `DIAL
 its padding and keeps the actions pinned, so they stay in view above a soft keyboard. Only when even
 the tightened, pinned action row does not fit (large font scales on a very short window, the limit
 grows with the font scale) does it move the actions to the end of the scrolling region, so the labels
-keep their full height and are reached by scrolling instead of being clipped. `bodyScroll` says who
+keep their full height and are reached by scrolling instead of being clipped.
+
+In that last case the dialog also fills the whole safe-drawing area with no outer margin, so every
+touch inside the visible area scrolls the dialog instead of landing on the scrim (where a swipe would
+dismiss it). Scrolling it hides the soft keyboard, which gives the dialog back the height the keyboard
+took, and it then pins its actions again. Typing never hides the keyboard. `bodyScroll` says who
 owns that scroll:
 
 | `bodyScroll` | Use for | Rule |

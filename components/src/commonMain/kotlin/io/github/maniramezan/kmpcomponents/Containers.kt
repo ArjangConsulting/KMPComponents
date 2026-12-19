@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -28,9 +30,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -170,7 +178,10 @@ public fun ThemeDialog(
  * tightens its padding and keeps the actions pinned, so Save and Cancel stay in view above a soft
  * keyboard. Only when even the tightened, pinned action row does not fit (large font scales on a very
  * short window) are the actions moved to the end of the scrolling region, so their labels keep their
- * full height and are reached by scrolling instead of being clipped.
+ * full height. In that case the dialog also fills the whole safe-drawing area with no outer margin,
+ * so every touch inside the visible area scrolls the dialog instead of landing on the scrim, and
+ * scrolling it hides the soft keyboard. The dialog then regains the height the keyboard took and
+ * pins its actions again. The keyboard is not hidden while the user is only typing.
  *
  * **Scrolling.** [bodyScroll] chooses who owns the vertical scroll of the region above the
  * actions, so the actions remain reachable at small window heights and at large font scales:
@@ -220,12 +231,17 @@ public fun ThemeDialog(
     }
     val actionsInline = layout == ThemeDialogLayout.INLINE
     val tight = layout != ThemeDialogLayout.PINNED
+    val windowModifier = if (actionsInline) Modifier.fillMaxSize() else Modifier
     BasicAlertDialog(
         onDismissRequest = { if (dismissible) onDismissRequest() },
-        modifier = Modifier.windowInsetsPadding(insets).then(modifier),
-        properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible),
+        modifier = windowModifier.windowInsetsPadding(insets).then(modifier),
+        properties = DialogProperties(
+            dismissOnBackPress = dismissible,
+            dismissOnClickOutside = dismissible,
+            usePlatformDefaultWidth = !actionsInline,
+        ),
     ) {
-        ThemeDialogSurface(compact = tight) {
+        ThemeDialogSurface(compact = tight, fillWindow = actionsInline) {
             val inlineActions = if (actionsInline) ThemeDialogInlineActions(confirmAction, dismissAction) else null
             Box(Modifier.weight(1f, fill = false)) {
                 ThemeDialogBody(
@@ -251,9 +267,14 @@ public fun ThemeDialog(
 }
 
 @Composable
-private fun ThemeDialogSurface(compact: Boolean, content: @Composable ColumnScope.() -> Unit) {
+private fun ThemeDialogSurface(
+    compact: Boolean,
+    fillWindow: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val padding = if (compact) MaterialTheme.kmpSpacing.small else THEME_DIALOG_PADDING
     MaterialSurface(
+        modifier = if (fillWindow) Modifier.fillMaxSize() else Modifier,
         shape = AlertDialogDefaults.shape,
         color = AlertDialogDefaults.containerColor,
         tonalElevation = AlertDialogDefaults.TonalElevation,
@@ -373,13 +394,48 @@ private fun ThemeDialogBody(
     }
     when (bodyScroll) {
         ThemeDialogBodyScroll.DIALOG -> Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            modifier = Modifier
+                .then(if (inlineActions != null) Modifier.hideKeyboardOnScroll() else Modifier)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = gap,
             content = body,
         )
 
         ThemeDialogBodyScroll.CALLER -> Column(verticalArrangement = gap, content = body)
     }
+}
+
+/**
+ * Whether a user scroll should hide the soft keyboard: only while the keyboard takes space
+ * ([imeHeight] above zero) and the gesture actually moves ([scrollDelta] is not zero), so typing
+ * and taps never hide it.
+ */
+internal fun themeDialogHidesKeyboardOnScroll(imeHeight: Int, scrollDelta: Float): Boolean =
+    imeHeight > 0 && scrollDelta != 0f
+
+/**
+ * Hides the soft keyboard when the user scrolls the content below, in the pre-scroll phase so it
+ * also fires when the content is too short to consume the gesture. The keyboard hiding gives the
+ * dialog back the height it took, which makes it pin its actions again.
+ */
+@Composable
+private fun Modifier.hideKeyboardOnScroll(): Modifier {
+    val density = LocalDensity.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeInsets = WindowInsets.ime
+    val connection = remember(density, keyboard, imeInsets) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput &&
+                    themeDialogHidesKeyboardOnScroll(imeInsets.getBottom(density), available.y)
+                ) {
+                    keyboard?.hide()
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    return nestedScroll(connection)
 }
 
 @Composable
