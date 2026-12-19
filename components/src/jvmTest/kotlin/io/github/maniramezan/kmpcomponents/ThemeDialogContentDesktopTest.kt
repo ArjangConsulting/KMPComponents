@@ -14,13 +14,17 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -149,6 +153,70 @@ class ThemeDialogContentDesktopTest {
         assertEquals(ThemeDialogLayout.INLINE, themeDialogLayout(availableHeight = 100.dp, fontScale = 2f))
     }
 
+    @Test
+    fun `scrolling hides the keyboard only while it takes space and the gesture moves`() {
+        assertTrue(themeDialogHidesKeyboardOnScroll(imeHeight = 400, scrollDelta = -12f))
+        assertTrue(themeDialogHidesKeyboardOnScroll(imeHeight = 1, scrollDelta = 3f))
+        assertFalse(themeDialogHidesKeyboardOnScroll(imeHeight = 0, scrollDelta = -12f))
+        assertFalse(themeDialogHidesKeyboardOnScroll(imeHeight = 400, scrollDelta = 0f))
+    }
+
+    // The inline layout fills the window so every touch inside it scrolls the dialog, not a scrim.
+    @Test
+    fun `inline layout fills the window width and still reaches both actions by scrolling`() =
+        runDesktopComposeUiTest(width = SMALL_WIDTH, height = VERY_TIGHT_HEIGHT) {
+            setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    KmpTheme {
+                        ThemeDialog(
+                            title = "Add endpoint",
+                            onDismissRequest = {},
+                            confirmAction = ThemeDialogAction("Save", {}),
+                            dismissAction = ThemeDialogAction("Cancel", {}),
+                        ) {
+                            FormTextField(value = "", onValueChange = {}, label = "Host")
+                            Text("Last row")
+                        }
+                    }
+                }
+            }
+            onNode(hasScrollAction()).performTouchInput { swipeUp() }
+            val save = onNode(hasText("Save") and hasClickAction())
+            save.performScrollTo().assertIsDisplayed()
+            onNode(hasText("Cancel") and hasClickAction()).performScrollTo().assertIsDisplayed()
+            val saveRight = save.fetchSemanticsNode().boundsInRoot.right
+            assertTrue(
+                saveRight > SMALL_WIDTH * FILLS_WIDTH_FRACTION,
+                "inline dialog is narrow: Save ends at $saveRight",
+            )
+        }
+
+    @Test
+    fun `inline layout still routes taps to the actions`() {
+        var saved = 0
+        var cancelled = 0
+        runDesktopComposeUiTest(width = SMALL_WIDTH, height = VERY_TIGHT_HEIGHT) {
+            setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    KmpTheme {
+                        ThemeDialog(
+                            title = "Add endpoint",
+                            onDismissRequest = {},
+                            confirmAction = ThemeDialogAction("Save", { saved++ }),
+                            dismissAction = ThemeDialogAction("Cancel", { cancelled++ }),
+                        ) { FormTextField(value = "", onValueChange = {}, label = "Host") }
+                    }
+                }
+            }
+            onNode(hasText("Cancel") and hasClickAction()).performScrollTo().performClick()
+            onNode(hasText("Save") and hasClickAction()).performScrollTo().performClick()
+        }
+        assertEquals(1, saved)
+        assertEquals(1, cancelled)
+    }
+
     // A landscape phone with the soft keyboard open at normal text leaves roughly this much height.
     @Test
     fun `dialog owned scroll keeps both actions fully inside a keyboard sized window at normal font scale`() =
@@ -266,5 +334,6 @@ class ThemeDialogContentDesktopTest {
         const val LARGE_WIDTH = 640
         const val LARGE_HEIGHT = 480
         const val ROWS = 60
+        const val FILLS_WIDTH_FRACTION = 0.9f
     }
 }
