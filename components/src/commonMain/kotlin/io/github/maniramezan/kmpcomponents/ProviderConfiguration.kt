@@ -16,7 +16,11 @@ import androidx.compose.ui.text.input.KeyboardType
 /**
  * Connection settings for an authenticated service such as an AI provider.
  *
- * [toString] redacts [apiKey] so the state can be logged or included in crash reports safely.
+ * [toString] never prints the value of any field: it reports only whether each one is set or empty.
+ * [baseUrl], [providerName], and [model] are free-form text and can carry credentials (for example a
+ * key in a URL's query, fragment, or user info), so none of them is parsed or partially redacted;
+ * all are omitted. Only the [toString] output is covered: text an app copies out of the fields (for
+ * example into an error message or a request log) is not.
  */
 @Immutable
 public data class ProviderConfigurationState(
@@ -26,13 +30,11 @@ public data class ProviderConfigurationState(
     public val apiKey: String = "",
 ) {
     override fun toString(): String =
-        "ProviderConfigurationState(providerName=$providerName, baseUrl=$baseUrl, model=$model, " +
-            "apiKey=${if (apiKey.isEmpty()) "" else REDACTED})"
-
-    private companion object {
-        const val REDACTED = "<redacted>"
-    }
+        "ProviderConfigurationState(providerName=${presence(providerName)}, baseUrl=${presence(baseUrl)}, " +
+            "model=${presence(model)}, apiKey=${presence(apiKey)})"
 }
+
+private fun presence(value: String): String = if (value.isEmpty()) "<empty>" else "<set>"
 
 /** A field of [ProviderConfigurationState]; the key of [validate]'s result. */
 public enum class ProviderConfigurationField { PROVIDER_NAME, BASE_URL, MODEL, API_KEY }

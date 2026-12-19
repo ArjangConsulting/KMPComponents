@@ -345,7 +345,9 @@ to make your own animations follow it. The sample's Appearance controls include 
 
 ## Security notes
 
-- `ProviderConfigurationState.toString()` redacts `apiKey`, so the state can be logged safely.
+- `ProviderConfigurationState.toString()` omits every field value (provider name, base URL, model, and
+  key) and prints only whether each is set, because a base URL can carry a key in its query, fragment,
+  or user info. Text you copy out of the fields into your own logs or errors is not covered.
   Persisting the key securely (Keychain / Keystore) is the app's job.
 - `SecretTextField` does not restore its revealed state after recreation and hides the value again
   when it is cleared.
