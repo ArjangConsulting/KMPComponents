@@ -30,7 +30,20 @@ class ThemeDialogScreenshotTest {
     @Test
     fun `form dialog at double font scale`() = capture("theme-dialog-font-200", ThemeMode.LIGHT, fontScale = 2f)
 
-    private fun capture(name: String, mode: ThemeMode, fontScale: Float = 1f) = runDesktopComposeUiTest(
+    @Test
+    fun `dialog with supporting text and text emphasis actions`() = capture(
+        "theme-dialog-supporting-text-light",
+        ThemeMode.LIGHT,
+        confirmLabel = "Delete",
+    ) { SupportingTextDialogExample() }
+
+    private fun capture(
+        name: String,
+        mode: ThemeMode,
+        fontScale: Float = 1f,
+        confirmLabel: String = "Save",
+        dialog: @Composable () -> Unit = { FormDialogExample() },
+    ) = runDesktopComposeUiTest(
         width = WINDOW_WIDTH,
         height = WINDOW_HEIGHT,
     ) {
@@ -41,11 +54,11 @@ class ThemeDialogScreenshotTest {
                 LocalReduceMotionEnabled provides true,
             ) {
                 KmpTheme(mode = mode) {
-                    Surface(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) { FormDialogExample() } }
+                    Surface(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) { dialog() } }
                 }
             }
         }
-        onNodeWithText("Save").assertIsDisplayed()
+        onNodeWithText(confirmLabel).assertIsDisplayed()
         onAllNodes(isRoot())[0].captureRoboImage("$SNAPSHOT_DIR/$name.png", roborazziOptions = OPTIONS)
     }
 
@@ -87,6 +100,23 @@ private fun FormDialogExample() {
             message = "The last attempt did not finish.",
             modifier = Modifier.fillMaxWidth(),
             tone = StatusTone.ERROR,
+        )
+    }
+}
+
+@Composable
+private fun SupportingTextDialogExample() {
+    ThemeDialog(
+        title = "Delete endpoint",
+        onDismissRequest = {},
+        confirmAction = ThemeDialogAction("Delete", {}, emphasis = ThemeDialogActionEmphasis.DESTRUCTIVE),
+        dismissAction = ThemeDialogAction("Cancel", {}, emphasis = ThemeDialogActionEmphasis.TEXT),
+        supportingText = "api.example.test will stop receiving requests.",
+    ) {
+        StatusMessage(
+            message = "Saved requests for this endpoint are kept.",
+            modifier = Modifier.fillMaxWidth(),
+            tone = StatusTone.INFO,
         )
     }
 }

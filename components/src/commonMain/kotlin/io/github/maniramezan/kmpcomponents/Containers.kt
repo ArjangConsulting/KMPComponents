@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -44,8 +46,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.window.DialogProperties
 import kotlin.math.max
 import androidx.compose.material3.Card as MaterialCard
@@ -193,17 +197,38 @@ public fun ThemeDialog(
  *   `Modifier.weight(1f, fill = false)` when it should shrink to its content. The title and the
  *   actions stay pinned at every height, so a window too small for them clips the scrollable first.
  *
- * The title is a heading. [content] gets the standard small gap between its children, which size
- * to their content; give form fields and messages `Modifier.fillMaxWidth()` to fill the dialog. For
- * errors that appear after the dialog is shown, use a component that announces itself, such as
- * [StatusMessage] or [FormTextField] with `errorText`.
+ * **Width.** The body is as wide as its widest child, at least 280 dp and at most 560 dp (Material's
+ * dialog limits), and never wider than the platform's default dialog width, which keeps a margin
+ * inside the window's safe-drawing area. Pass [width] for a fixed body width instead, such as a wide
+ * table or a two-column form on a desktop window: the body is then exactly that wide, even beyond
+ * 560 dp, and shrinks only to the safe-drawing width less a 24 dp margin on each side (and its height
+ * to the safe-drawing height less the same margins). The margin is not part of the dialog, so a tap
+ * there is an outside tap. [width] is ignored while the dialog fills the window because its actions
+ * moved into the scrolling region (see Height).
+ *
+ * **Modifier.** [modifier] lands on the dialog's content box: inside the dialog layer and its
+ * safe-drawing padding, outside Material's 280 to 560 dp limits, and wrapping the dialog's surface,
+ * so its bounds are the surface's bounds. It never reaches the scrim or the dialog window. Use it for
+ * a test tag, semantics, or to narrow the dialog with `Modifier.widthIn(max = ...)`. To widen it, use
+ * [width], not a size in [modifier]: without [width] the platform's default dialog width still
+ * applies. When [width] and a `widthIn(max = ...)` in [modifier] are both set, the narrower one wins.
+ *
+ * The title is a heading. [supportingText], when set, is drawn under it in the body style; it is
+ * not a heading. It scrolls with the title and the body in [ThemeDialogBodyScroll.DIALOG] mode and
+ * stays pinned with the title in [ThemeDialogBodyScroll.CALLER] mode. [content] gets the standard
+ * small gap between its children, which size to their content; give form fields and messages
+ * `Modifier.fillMaxWidth()` to fill the dialog. For errors that appear after the dialog is shown, use
+ * a component that announces itself, such as [StatusMessage] or [FormTextField] with `errorText`.
  *
  * @param title shown as the dialog's heading.
  * @param onDismissRequest called when the user asks to close and [dismissible] is true.
  * @param confirmAction the primary action; by default a filled [PrimaryButton].
+ * @param modifier applied to the dialog's content box around the surface; see Modifier above.
  * @param dismissAction an optional second action; by default an outlined [SecondaryButton].
  * @param dismissible whether back, Esc, and an outside tap call [onDismissRequest].
  * @param bodyScroll who owns the body's vertical scrolling.
+ * @param supportingText optional text under the title, such as a one-line explanation; `null` shows none.
+ * @param width a fixed body width; [Dp.Unspecified] (the default) sizes the body to its content.
  * @param content the dialog body.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -216,6 +241,8 @@ public fun ThemeDialog(
     dismissAction: ThemeDialogAction? = null,
     dismissible: Boolean = true,
     bodyScroll: ThemeDialogBodyScroll = ThemeDialogBodyScroll.DIALOG,
+    supportingText: String? = null,
+    width: Dp = Dp.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val insets = WindowInsets.safeDrawing
@@ -231,14 +258,19 @@ public fun ThemeDialog(
     }
     val actionsInline = layout == ThemeDialogLayout.INLINE
     val tight = layout != ThemeDialogLayout.PINNED
+    val fixedWidth = !actionsInline && width.isSpecified
     val windowModifier = if (actionsInline) Modifier.fillMaxSize() else Modifier
     BasicAlertDialog(
         onDismissRequest = { if (dismissible) onDismissRequest() },
-        modifier = windowModifier.windowInsetsPadding(insets).then(modifier),
+        modifier = windowModifier
+            .windowInsetsPadding(insets)
+            .then(if (fixedWidth) Modifier.themeDialogWindowMargin() else Modifier)
+            .then(modifier)
+            .then(if (fixedWidth) Modifier.width(width) else Modifier),
         properties = DialogProperties(
             dismissOnBackPress = dismissible,
             dismissOnClickOutside = dismissible,
-            usePlatformDefaultWidth = !actionsInline,
+            usePlatformDefaultWidth = !actionsInline && !fixedWidth,
         ),
     ) {
         ThemeDialogSurface(compact = tight, fillWindow = actionsInline) {
@@ -246,6 +278,7 @@ public fun ThemeDialog(
             Box(Modifier.weight(1f, fill = false)) {
                 ThemeDialogBody(
                     title = title,
+                    supportingText = supportingText,
                     bodyScroll = bodyScroll,
                     inlineActions = inlineActions,
                     content = content,
@@ -264,6 +297,59 @@ public fun ThemeDialog(
             }
         }
     }
+}
+
+/** Retained for binary compatibility; use the overload with `supportingText` and `width`. */
+@Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+@Composable
+public fun ThemeDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    confirmAction: ThemeDialogAction,
+    modifier: Modifier = Modifier,
+    dismissAction: ThemeDialogAction? = null,
+    dismissible: Boolean = true,
+    bodyScroll: ThemeDialogBodyScroll = ThemeDialogBodyScroll.DIALOG,
+    content: @Composable ColumnScope.() -> Unit,
+): Unit = ThemeDialog(
+    title = title,
+    onDismissRequest = onDismissRequest,
+    confirmAction = confirmAction,
+    modifier = modifier,
+    dismissAction = dismissAction,
+    dismissible = dismissible,
+    bodyScroll = bodyScroll,
+    supportingText = null,
+    width = Dp.Unspecified,
+    content = content,
+)
+
+/**
+ * Keeps a window margin around a fixed-width dialog, which turns off the platform's default dialog
+ * width and its margin. It narrows the constraints instead of padding the content, so the margin
+ * stays outside the dialog and a tap there still counts as an outside tap.
+ */
+private fun Modifier.themeDialogWindowMargin(): Modifier = layout { measurable, constraints ->
+    val margin = THEME_DIALOG_WINDOW_MARGIN.roundToPx() * 2
+    val maxWidth = if (constraints.hasBoundedWidth) {
+        (constraints.maxWidth - margin).coerceAtLeast(0)
+    } else {
+        constraints.maxWidth
+    }
+    val maxHeight = if (constraints.hasBoundedHeight) {
+        (constraints.maxHeight - margin).coerceAtLeast(0)
+    } else {
+        constraints.maxHeight
+    }
+    val placeable = measurable.measure(
+        Constraints(
+            minWidth = constraints.minWidth.coerceAtMost(maxWidth),
+            maxWidth = maxWidth,
+            minHeight = constraints.minHeight.coerceAtMost(maxHeight),
+            maxHeight = maxHeight,
+        ),
+    )
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 @Composable
@@ -349,6 +435,15 @@ public enum class ThemeDialogActionEmphasis {
 
     /** An outlined [SecondaryButton]. */
     SECONDARY,
+
+    /** A low-emphasis [ThemeTextButton] in the primary color, for tertiary or dismissive actions. */
+    TEXT,
+
+    /**
+     * A [ThemeTextButton] in the error color, for actions such as "Delete". It looks like the
+     * destructive confirm button of the string [ThemeDialog] overload.
+     */
+    DESTRUCTIVE,
 }
 
 /**
@@ -368,18 +463,28 @@ public data class ThemeDialogAction(
 @Composable
 private fun ThemeDialogBody(
     title: String,
+    supportingText: String?,
     bodyScroll: ThemeDialogBodyScroll,
     inlineActions: ThemeDialogInlineActions?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val gap = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small)
     val body: @Composable ColumnScope.() -> Unit = {
+        val headerGap = Modifier.padding(bottom = MaterialTheme.kmpSpacing.small)
         Text(
             text = title,
-            modifier = Modifier.padding(bottom = MaterialTheme.kmpSpacing.small).semantics { heading() },
+            modifier = (if (supportingText == null) headerGap else Modifier).semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.headlineSmall,
         )
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                modifier = headerGap,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         content()
         if (inlineActions != null) {
             FlowRow(
@@ -446,6 +551,17 @@ private fun ThemeDialogActionButton(action: ThemeDialogAction, defaultEmphasis: 
 
         ThemeDialogActionEmphasis.SECONDARY ->
             SecondaryButton(text = action.label, onClick = action.onClick, enabled = action.enabled)
+
+        ThemeDialogActionEmphasis.TEXT ->
+            ThemeTextButton(text = action.label, onClick = action.onClick, enabled = action.enabled)
+
+        ThemeDialogActionEmphasis.DESTRUCTIVE ->
+            ThemeTextButton(
+                text = action.label,
+                onClick = action.onClick,
+                enabled = action.enabled,
+                destructive = true,
+            )
     }
 }
 

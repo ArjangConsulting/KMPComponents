@@ -71,4 +71,21 @@ class FormDialogDemoTest {
         onNodeWithText("Add endpoint").assertIsDisplayed()
         onNodeWithText("api.example.test", substring = true).assertIsDisplayed()
     }
+
+    @Test
+    fun `export dialog shows supporting text and closes from its text action`() = runDesktopComposeUiTest(
+        width = 1024,
+        height = 900,
+    ) {
+        setContent {
+            CompositionLocalProvider(LocalReduceMotionEnabled provides true) { KmpTheme { FormDialogDemo() } }
+        }
+        onNodeWithText("Export settings…").performClick()
+        onNodeWithText("Pick what the example file includes. The export is simulated.").assertIsDisplayed()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithText("Export settings").assertDoesNotExist()
+        onNodeWithText("Export settings…").performClick()
+        onNodeWithText("Export").performClick()
+        onNodeWithText("Exported an example file (simulated)").assertIsDisplayed()
+    }
 }
