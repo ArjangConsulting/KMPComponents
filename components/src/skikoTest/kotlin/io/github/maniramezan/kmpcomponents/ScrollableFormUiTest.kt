@@ -152,6 +152,22 @@ class ScrollableFormUiTest {
         assertEquals(2.dp, second.top - first.bottom)
     }
 
+    @Composable
+    private fun EarlyReturnForm(showExtra: Boolean) {
+        ScrollableForm(Modifier.size(300.dp, 400.dp)) {
+            Rows(1)
+            if (!showExtra) return
+            Box(Modifier.fillMaxWidth().height(40.dp).testTag("extra"))
+        }
+    }
+
+    @Test
+    fun `content may return early from the enclosing composable`() = runComposeUiTest {
+        setContent { KmpTheme { EarlyReturnForm(showExtra = false) } }
+        onNodeWithTag("row0").assertIsDisplayed()
+        onNodeWithTag("extra").assertDoesNotExist()
+    }
+
     @Test
     fun `caller owned state reads and controls the scroll position`() = runComposeUiTest {
         lateinit var state: ScrollState

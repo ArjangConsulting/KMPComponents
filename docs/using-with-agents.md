@@ -67,6 +67,13 @@ can read explicitly. Automatic `llms.txt` discovery depends on the tool.
   state and callbacks.”
 - “Check this screen's component imports, token usage, labels, focus behavior, and 200% text layout.”
 
+## Calling conventions
+
+Many components take `modifier` as their first parameter and make the rest optional, so generated
+code should pass arguments by name (for example `ScrollableForm(scrollState = scroll)`), never by
+position. A host that already insets its content should also say so: `ScrollableForm` pads by
+default, so a hosted form needs `contentPadding = PaddingValues()`.
+
 ## Version and platform checks
 
 Match the skill and source checkout to the library version you use when possible. The generated
