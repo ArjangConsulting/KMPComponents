@@ -85,6 +85,14 @@ instead of inventing signatures or upgrading dependencies without authorization.
 Core components and the optional image artifact support Android, desktop, iOS, and Wasm. Application networking, persistence, routing, credential storage, and
 business logic remain in the consuming app.
 
+## Desktop-only apps
+
+An app with only a desktop target verifies with desktop UI tests at several window sizes and font
+scales plus keyboard traversal (Tab, Enter, Esc). Tell the agent that emulator, simulator, soft
+keyboard, and TalkBack or VoiceOver steps are not applicable rather than blocked. The consumer skill's
+[multiplatform UI notes](../skills/use-kmpcomponents/references/multiplatform-ui.md#desktop-only-consumers)
+list the checks.
+
 ## Maintain the consumer guidance
 
 The generated index takes its component names and descriptions from the README and resolves their

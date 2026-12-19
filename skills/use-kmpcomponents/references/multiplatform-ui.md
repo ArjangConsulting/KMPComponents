@@ -29,3 +29,19 @@ instructions.
 - For this repository's own mobile verification, use an Amoo subagent when available, discover its
   installed schema and audit capabilities rather than assuming support from a tool's name, and record
   missing or blocked coverage explicitly. Consumer projects choose their own device workflow.
+
+## Desktop-only consumers
+
+When the app has no Android or iOS target, verify on the platform it ships:
+
+- Desktop UI tests (`runDesktopComposeUiTest(width, height)`) at several window sizes, including a
+  short one, at 1x and 2x font scale. The recipe, including how to test dialog dismissal and capture
+  a dialog image, is in
+  [Forms and dialogs](../../../docs/forms-and-dialogs.md#testing-short-windows-and-large-text).
+- Keyboard traversal: Tab and Shift+Tab reach every control in order, Enter activates the focused
+  action or submits the form, and Esc dismisses a dismissible dialog. Add `Modifier.focusNextOnTab()`
+  to fields that would otherwise consume Tab.
+- Report emulator and simulator runs, soft-keyboard (IME) behavior, and TalkBack or VoiceOver
+  journeys as not applicable, not as blocked or skipped. They become required as soon as the app adds
+  a mobile target. Desktop screen readers are still in scope when the app's accessibility bar
+  includes them.

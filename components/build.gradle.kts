@@ -83,6 +83,7 @@ kotlin {
         }
         getByName("skikoTest").dependencies {
             implementation(libs.compose.ui.test)
+            implementation(libs.navigationevent.compose)
         }
         // Screenshot goldens and tests that need desktop APIs stay in jvmTest.
         jvmTest.dependencies {
