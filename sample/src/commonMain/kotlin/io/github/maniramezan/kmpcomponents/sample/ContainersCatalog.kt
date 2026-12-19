@@ -58,6 +58,7 @@ fun ContainersSection() {
     CardsDemo()
     OverlaysDemo()
     FormDialogDemo()
+    ScrollableFormDemo()
     PlaceholdersDemo()
     AsyncContentDemo()
 }

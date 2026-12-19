@@ -106,6 +106,7 @@ or browse the copy for the latest release on
 | `FormTextField` | Outlined text field with label, placeholder, and supporting/error text. |
 | `SecretTextField` | Masked field with a Show/Hide text or eye-icon toggle and a password keyboard without autocorrect. |
 | `ProviderConfigurationForm` | Provider name, base URL, model, and API key fields with validation, built from the fields above. The `ProviderConfigurationMode` overload takes the provider from outside the form (`ProviderIdentitySource.EXTERNAL`) and hides or makes optional the key (`ApiKeyRequirement`); hidden fields are preserved and never block submission. |
+| `ScrollableForm` | Full-size vertical scroll for form screens with token spacing and padding and a caller-owned `ScrollState`; a focused field scrolls into view. Not for lazy content. |
 | `CheckStatus` / `CheckStatusRow` | State and one-line display of an on-demand check such as "Test connection" (idle, spinner, success, failure). Results are announced. |
 | `MenuPicker` | Labeled dropdown field for picking one item of any type, for forms where a segmented control does not fit. |
 | `SearchField` | Single-line search field with a search glyph, a clear button, and a keyboard Search action. A blank placeholder draws none. |

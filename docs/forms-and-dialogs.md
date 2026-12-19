@@ -132,6 +132,44 @@ Rules for hidden fields:
 Testing the connection, storing the key, and choosing the provider stay in your screen. The form
 only edits and validates the values.
 
+## Form screens
+
+For a full screen of fields (not a dialog), `ScrollableForm` is a full-size vertical scroll whose
+children are spaced, and whose content is inset, by spacing tokens. You own the scroll position and
+the fields; the form owns the layout:
+
+```kotlin
+val scroll = rememberScrollState()
+ScrollableForm(scrollState = scroll, modifier = Modifier.imePadding()) {
+    FormTextField(value = host, onValueChange = onHostChange, label = "Host", modifier = Modifier.fillMaxWidth())
+    SecretTextField(value = key, onValueChange = onKeyChange, label = "API key", modifier = Modifier.fillMaxWidth())
+    if (error != null) StatusMessage(error, Modifier.fillMaxWidth(), tone = StatusTone.ERROR)
+}
+```
+
+- A focused field scrolls into view. Keep it above the on-screen keyboard by applying
+  `Modifier.imePadding()` (or your host's inset handling) to the form or an ancestor; the form does
+  not consume window insets itself.
+- `contentPadding` and `verticalArrangement` default to the medium spacing token; pass your own to
+  change them. The padding scrolls with the content.
+- Never put a `LazyColumn` or another vertical scrollable inside it (see Scroll ownership above).
+  A long or lazy form body should be a `LazyColumn` on its own.
+- There is no footer slot. To keep actions pinned, put the form in a `Column` with
+  `Modifier.weight(1f)` and place the buttons below it.
+
+## Lists
+
+`LazyList` is a full-width `LazyColumn` with vertical padding and nothing else, so it has no item
+spacing parameter. When rows need gaps, use `LazyColumn` directly:
+
+```kotlin
+LazyColumn(
+    modifier = Modifier.fillMaxWidth(),
+    contentPadding = PaddingValues(vertical = MaterialTheme.kmpSpacing.small),
+    verticalArrangement = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small),
+) { items(rows) { ThemeListItem(headline = it.title) } }
+```
+
 ## Dismissal
 
 Back, Esc, and an outside tap call `onDismissRequest` while `dismissible` is `true`. When it is

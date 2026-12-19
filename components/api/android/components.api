@@ -1024,6 +1024,10 @@ public final class io/github/maniramezan/kmpcomponents/ReduceMotionKt {
 	public static final fun rememberReduceMotionEnabled (Landroidx/compose/runtime/Composer;I)Z
 }
 
+public final class io/github/maniramezan/kmpcomponents/ScrollableFormKt {
+	public static final fun ScrollableForm (Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/ScrollState;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/foundation/layout/Arrangement$Vertical;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/maniramezan/kmpcomponents/SearchFieldKt {
 	public static final fun SearchField (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function1;Lio/github/maniramezan/kmpcomponents/SearchFieldLabels;Landroidx/compose/runtime/Composer;II)V
 }
