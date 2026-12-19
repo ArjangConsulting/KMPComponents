@@ -350,7 +350,16 @@ to make your own animations follow it. The sample's Appearance controls include 
   or user info. Text you copy out of the fields into your own logs or errors is not covered.
   Persisting the key securely (Keychain / Keystore) is the app's job.
 - `SecretTextField` does not restore its revealed state after recreation and hides the value again
-  when it is cleared.
+  when it is cleared. Its reveal state belongs to the field's position in the composition, so editing
+  a secret keeps it revealed, and so does swapping in a different non-empty secret at the same
+  position. When one field edits secrets of different identities, key it by identity so switching
+  hides the new secret:
+
+  ```kotlin
+  key(accountId) {
+      SecretTextField(value = secret, onValueChange = onSecretChange, label = "API key")
+  }
+  ```
 - `CheckStatus.Failure` messages are displayed and announced; do not put secrets or raw server
   responses containing credentials in them.
 

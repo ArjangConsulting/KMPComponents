@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,6 +117,92 @@ class ComponentUiTest {
         waitForIdle()
         onNodeWithText("Show").assertIsDisplayed()
     }
+
+    @Test
+    fun `reveal is preserved while the same secret is edited`() = runComposeUiTest {
+        var secret by mutableStateOf("first-secret")
+        setContent {
+            KmpTheme { SecretTextField(value = secret, onValueChange = { secret = it }, label = "API key") }
+        }
+        onNodeWithText("Show").performClick()
+        onNodeWithText("Hide").assertIsDisplayed()
+        onNode(hasSetTextAction()).performTextInput("-more")
+        waitForIdle()
+        assertEquals("first-secret-more".length, secret.length)
+        assertTrue("-more" in secret, secret)
+        onNodeWithText("Hide").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an unkeyed field keeps its reveal when a different secret replaces the value`() = runComposeUiTest {
+        var secret by mutableStateOf("secret-for-account-a")
+        setContent {
+            KmpTheme { SecretTextField(value = secret, onValueChange = { secret = it }, label = "API key") }
+        }
+        onNodeWithText("Show").performClick()
+        secret = "secret-for-account-b"
+        waitForIdle()
+        onNodeWithText("Hide").assertIsDisplayed()
+    }
+
+    @Test
+    fun `keying the field by account identity hides the secret again when the account changes`() = runComposeUiTest {
+        var accountId by mutableStateOf("account-a")
+        var secret by mutableStateOf("secret-for-account-a")
+        setContent {
+            KmpTheme {
+                key(accountId) {
+                    SecretTextField(value = secret, onValueChange = { secret = it }, label = "API key")
+                }
+            }
+        }
+        onNodeWithText("Show").performClick()
+        onNodeWithText("Hide").assertIsDisplayed()
+
+        secret = "secret-for-account-b"
+        accountId = "account-b"
+        waitForIdle()
+        onNodeWithText("Show").assertIsDisplayed()
+
+        onNodeWithText("Show").performClick()
+        onNode(hasSetTextAction()).performTextInput("-edited")
+        waitForIdle()
+        onNodeWithText("Hide").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the reveal is not kept when the field leaves and re enters the composition`() = runComposeUiTest {
+        var present by mutableStateOf(true)
+        setContent {
+            KmpTheme {
+                if (present) SecretTextField(value = "sk-123", onValueChange = {}, label = "API key")
+            }
+        }
+        onNodeWithText("Show").performClick()
+        onNodeWithText("Hide").assertIsDisplayed()
+        present = false
+        waitForIdle()
+        present = true
+        waitForIdle()
+        onNodeWithText("Show").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a masked secret is flagged as a password with masked editable text and a revealed one shows the value`() =
+        runComposeUiTest {
+            val secret = "plain-secret-value"
+            setContent {
+                KmpTheme { SecretTextField(value = secret, onValueChange = {}, label = "API key") }
+            }
+            fun editableText(): String =
+                onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+            onNode(hasSetTextAction()).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+            assertFalse(secret in editableText(), editableText())
+            assertEquals(secret.length, editableText().length)
+            onNodeWithText("Show").performClick()
+            waitForIdle()
+            assertEquals(secret, editableText())
+        }
 
     @Test
     fun `provider form reports edits through onStateChange`() = runComposeUiTest {
