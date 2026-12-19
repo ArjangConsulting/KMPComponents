@@ -22,7 +22,7 @@ only *adapts* them to Compose/Material 3 and builds components on top.
 rules that are not specific to KMPComponents, written to be reusable in other KMP libraries. It is the
 source for those rules; this file keeps this repo's concrete values. `.claude/skills/` and
 `.agents/skills/` symlink it for Claude Code and Codex while working in this checkout.
-`docs/using-with-agents.md` explains setup; root `llms.txt` routes documentation readers. These
+`docs/using-with-agents.md` explains setup; `docs/forms-and-dialogs.md` is the recipe for forms inside dialogs; root `llms.txt` routes documentation readers. These
 consumer resources do not replace this file or the contributor playbooks under `.claude/skills/`.
 For app-integration tasks, read the consumer skill to avoid applying contributor rules to an app.
 The skill's `references/catalog.md` is generated from the README catalog and public declaration
@@ -66,7 +66,7 @@ CI runs `python3 scripts/update_agent_catalog.py --check`. Keep its usage exampl
     `segmentLayout`), `PillChip.kt`, `ActionPill.kt`. Icons are
     caller-supplied `Painter`s sized with `glyphSize()`.
   - Containers and feedback: `Containers.kt` (`ThemeCard`, `ThemeSurface`, `BottomSheet`,
-    `ThemeDialog`, `ThemeSnackbar`), `Toast.kt` (`Toast`, `ToastHost`, `ToastHostState`),
+    `ThemeDialog` with a string overload and a content-slot overload plus `ThemeDialogAction`, `ThemeDialogActionEmphasis`, and `ThemeDialogBodyScroll`, `ThemeSnackbar`), `Toast.kt` (`Toast`, `ToastHost`, `ToastHostState`),
     `StateViews.kt` (`LoadingState`, `ErrorState`), `AsyncContent.kt` (`AsyncContent`,
     `AsyncContentState`; picks among the state views), `Skeleton.kt` (`Skeleton`, `SkeletonBlock`,
     `Modifier.skeletonShimmer`), `Layout.kt` (`AdaptiveContentContainer`, `OverlayCard`,
