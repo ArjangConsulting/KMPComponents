@@ -83,6 +83,40 @@ class NavigationUiTest {
     }
 
     @Test
+    fun `replacing the page callback while settled delivers nothing and the next change once`() = runComposeUiTest {
+        val first = mutableListOf<Int>()
+        val second = mutableListOf<Int>()
+        var callback by mutableStateOf<(Int) -> Unit>({ first += it })
+        setContent {
+            KmpTheme {
+                PaginatedContent(
+                    pages = listOf(PaginationPage("Intro"), PaginationPage("Setup"), PaginationPage("Done")),
+                    showScrollHint = false,
+                    onPageChanged = callback,
+                ) { _, item -> Box(Modifier.size(300.dp)) { Text("Body of ${item.title}") } }
+            }
+        }
+        waitForIdle()
+        assertEquals(listOf(0), first)
+
+        callback = { second += it }
+        waitForIdle()
+        callback = { second += it }
+        waitForIdle()
+        assertEquals(listOf(0), first)
+        assertEquals(emptyList(), second)
+
+        onNodeWithText("Body of Intro").performTouchInput { swipeLeft() }
+        waitForIdle()
+        assertEquals(listOf(0), first)
+        assertEquals(listOf(1), second)
+
+        callback = { second += it }
+        waitForIdle()
+        assertEquals(listOf(1), second)
+    }
+
+    @Test
     fun `showcase feed renders headers and items`() = runComposeUiTest {
         var seeAll = 0
         setContent {
