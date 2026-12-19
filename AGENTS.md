@@ -39,7 +39,7 @@ CI runs `python3 scripts/update_agent_catalog.py --check`. Keep its usage exampl
   - Forms and settings: `ThemeMode.kt` (`ThemeMode`, `isDark`, `toggled`), `ThemeModeSelector.kt`
     (`ThemeModeSelector`, `ThemeModeDropdown`), `SectionCard.kt`, `FormTextField.kt`
     (`FormTextField`, `SecretTextField`), `ProviderConfiguration.kt` (state, validation, labels,
-    form), `CheckStatus.kt` (`CheckStatus`, `CheckStatusRow`).
+    `ProviderConfigurationMode`, form), `CheckStatus.kt` (`CheckStatus`, `CheckStatusRow`).
   - Feedback: `StatusMessage.kt` (also the shared tone accent), `Badges.kt` (`TonalBadge`,
     `CountBadge`), `EmptyState.kt`, `ConfirmDialog.kt`, `InfoTooltip.kt`.
   - Navigation and layout: `SidebarNavigation.kt` (`SidebarNavigation`, `SidebarItem`),
