@@ -9,6 +9,15 @@ public final class io/github/maniramezan/kmpcomponents/AdaptiveContentContainerD
 	public final fun getListMaxWidth-D9Ej5fM ()F
 }
 
+public final class io/github/maniramezan/kmpcomponents/ApiKeyRequirement : java/lang/Enum {
+	public static final field HIDDEN Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+	public static final field OPTIONAL Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+	public static final field REQUIRED Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+	public static fun values ()[Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+}
+
 public final class io/github/maniramezan/kmpcomponents/AppTextKt {
 	public static final fun AppText-ww6aTOc (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lio/github/maniramezan/kmpcomponents/AppTextStyle;JLandroidx/compose/runtime/Composer;II)V
 }
@@ -683,8 +692,11 @@ public final class io/github/maniramezan/kmpcomponents/ProviderConfigurationFiel
 
 public final class io/github/maniramezan/kmpcomponents/ProviderConfigurationKt {
 	public static final fun ProviderConfigurationForm (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZZZLio/github/maniramezan/kmpcomponents/ProviderConfigurationLabels;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+	public static final fun ProviderConfigurationForm (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;Lkotlin/jvm/functions/Function1;Lio/github/maniramezan/kmpcomponents/ProviderConfigurationMode;Landroidx/compose/ui/Modifier;ZZLio/github/maniramezan/kmpcomponents/ProviderConfigurationLabels;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+	public static final fun isValid (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;Lio/github/maniramezan/kmpcomponents/ProviderConfigurationMode;)Z
 	public static final fun isValid (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;Z)Z
 	public static synthetic fun isValid$default (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;ZILjava/lang/Object;)Z
+	public static final fun validate (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;Lio/github/maniramezan/kmpcomponents/ProviderConfigurationMode;)Ljava/util/Map;
 	public static final fun validate (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;Z)Ljava/util/Map;
 	public static synthetic fun validate$default (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationState;ZILjava/lang/Object;)Ljava/util/Map;
 }
@@ -722,6 +734,22 @@ public final class io/github/maniramezan/kmpcomponents/ProviderConfigurationLabe
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/maniramezan/kmpcomponents/ProviderConfigurationMode {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;)V
+	public synthetic fun <init> (Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;
+	public final fun component2 ()Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+	public final fun copy (Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;)Lio/github/maniramezan/kmpcomponents/ProviderConfigurationMode;
+	public static synthetic fun copy$default (Lio/github/maniramezan/kmpcomponents/ProviderConfigurationMode;Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;ILjava/lang/Object;)Lio/github/maniramezan/kmpcomponents/ProviderConfigurationMode;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApiKey ()Lio/github/maniramezan/kmpcomponents/ApiKeyRequirement;
+	public final fun getIdentity ()Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/maniramezan/kmpcomponents/ProviderConfigurationState {
 	public static final field $stable I
 	public fun <init> ()V
@@ -740,6 +768,14 @@ public final class io/github/maniramezan/kmpcomponents/ProviderConfigurationStat
 	public final fun getProviderName ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/maniramezan/kmpcomponents/ProviderIdentitySource : java/lang/Enum {
+	public static final field EDITABLE Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;
+	public static final field EXTERNAL Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;
+	public static fun values ()[Lio/github/maniramezan/kmpcomponents/ProviderIdentitySource;
 }
 
 public abstract interface class io/github/maniramezan/kmpcomponents/QuestionnaireAnswer {

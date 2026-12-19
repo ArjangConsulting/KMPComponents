@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -107,6 +108,46 @@ private fun isHttpUrl(value: String): Boolean {
     return port.isNotEmpty() && port.all(Char::isDigit) && port.toIntOrNull()?.let { it in 1..65535 } == true
 }
 
+/** Who supplies the provider identity ([ProviderConfigurationState.providerName]) of a form. */
+public enum class ProviderIdentitySource {
+    /** The form shows an editable provider name field and validates it. This is the default. */
+    EDITABLE,
+
+    /**
+     * The caller chose the provider outside the form, so the form has no provider name field.
+     * [ProviderConfigurationState.providerName] is the identity: it is never edited, validated,
+     * or cleared by the form, and changing it is how the caller switches provider.
+     */
+    EXTERNAL,
+}
+
+/** Whether, and how strictly, a form asks for [ProviderConfigurationState.apiKey]. */
+public enum class ApiKeyRequirement {
+    /**
+     * No key field is shown. The key is never validated, edited, or cleared, so a stored value
+     * stays in the state the caller owns.
+     */
+    HIDDEN,
+
+    /** The key field is shown and labelled optional; a blank key is valid. */
+    OPTIONAL,
+
+    /** The key field is shown and a blank key is an error. This is the default. */
+    REQUIRED,
+}
+
+/**
+ * Which fields [ProviderConfigurationForm] shows and [validate] checks.
+ *
+ * A hidden field never produces an error, so it cannot block submission, and its value is carried
+ * through every edit unchanged. The defaults give the full four-field form.
+ */
+@Immutable
+public data class ProviderConfigurationMode(
+    public val identity: ProviderIdentitySource = ProviderIdentitySource.EDITABLE,
+    public val apiKey: ApiKeyRequirement = ApiKeyRequirement.REQUIRED,
+)
+
 /**
  * Validates every field and returns the first problem found per field; an empty map means valid.
  *
@@ -133,6 +174,32 @@ public fun ProviderConfigurationState.validate(
 public fun ProviderConfigurationState.isValid(apiKeyRequired: Boolean = true): Boolean =
     validate(apiKeyRequired).isEmpty()
 
+/**
+ * Validates the fields [mode] shows and returns the first problem found per field; an empty map
+ * means valid.
+ *
+ * A field [mode] hides is skipped, whatever it holds, so it never blocks submission:
+ * [ProviderIdentitySource.EXTERNAL] skips [ProviderConfigurationState.providerName] and
+ * [ApiKeyRequirement.HIDDEN] skips [ProviderConfigurationState.apiKey]. The remaining rules are
+ * those of [validate] with `apiKeyRequired` true, except that [ApiKeyRequirement.OPTIONAL] accepts
+ * a blank key.
+ */
+public fun ProviderConfigurationState.validate(
+    mode: ProviderConfigurationMode,
+): Map<ProviderConfigurationField, ProviderConfigurationError> {
+    val all = validate(apiKeyRequired = mode.apiKey == ApiKeyRequirement.REQUIRED)
+    return all.filterKeys { field ->
+        when (field) {
+            ProviderConfigurationField.PROVIDER_NAME -> mode.identity == ProviderIdentitySource.EDITABLE
+            ProviderConfigurationField.API_KEY -> mode.apiKey != ApiKeyRequirement.HIDDEN
+            ProviderConfigurationField.BASE_URL, ProviderConfigurationField.MODEL -> true
+        }
+    }
+}
+
+/** Whether [validate] finds no problem for the fields [mode] shows. */
+public fun ProviderConfigurationState.isValid(mode: ProviderConfigurationMode): Boolean = validate(mode).isEmpty()
+
 /** Localizable strings for [ProviderConfigurationForm]. */
 @Immutable
 public data class ProviderConfigurationLabels(
@@ -154,11 +221,14 @@ public data class ProviderConfigurationLabels(
 }
 
 /**
- * Stateless form for [ProviderConfigurationState].
+ * Stateless form for [ProviderConfigurationState] with provider name, base URL, model, and API key
+ * fields.
  *
  * Validation messages are hidden until [showValidationErrors] is true, typically after the user
  * first tries to submit. The IME advances field by field and the last field's Done action invokes
- * [onDone].
+ * [onDone]. [apiKeyRequired] false relabels the key as optional and accepts a blank key. To
+ * supply the provider from outside the form or to hide the key, use the overload that takes a
+ * [ProviderConfigurationMode].
  */
 @Composable
 public fun ProviderConfigurationForm(
@@ -171,27 +241,74 @@ public fun ProviderConfigurationForm(
     labels: ProviderConfigurationLabels = ProviderConfigurationLabels(),
     onDone: (() -> Unit)? = null,
 ) {
+    ProviderConfigurationForm(
+        state = state,
+        onStateChange = onStateChange,
+        mode = ProviderConfigurationMode(
+            apiKey = if (apiKeyRequired) ApiKeyRequirement.REQUIRED else ApiKeyRequirement.OPTIONAL,
+        ),
+        modifier = modifier,
+        enabled = enabled,
+        showValidationErrors = showValidationErrors,
+        labels = labels,
+        onDone = onDone,
+    )
+}
+
+/**
+ * Stateless form for [ProviderConfigurationState] that shows the fields [mode] selects.
+ *
+ * With [ProviderIdentitySource.EXTERNAL] the provider name field is omitted; the caller sets
+ * [ProviderConfigurationState.providerName] to the provider it chose and the form keeps it through
+ * every edit. With [ApiKeyRequirement.HIDDEN] the key field is omitted; a stored key stays in the
+ * state, is not validated, and is not cleared. Every change reaches [onStateChange] as a full copy
+ * of [state], so hidden values are always carried along. Connection testing and persistence stay
+ * with the caller.
+ *
+ * Validation messages are hidden until [showValidationErrors] is true and cover only the visible
+ * fields (see [validate]). The IME advances through the visible fields and the last visible
+ * field's Done action invokes [onDone]. The key's reveal state resets when an external
+ * [ProviderConfigurationState.providerName] changes, so a switch never leaves another provider's
+ * key revealed; it is not reset by edits.
+ */
+@Composable
+public fun ProviderConfigurationForm(
+    state: ProviderConfigurationState,
+    onStateChange: (ProviderConfigurationState) -> Unit,
+    mode: ProviderConfigurationMode,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    showValidationErrors: Boolean = false,
+    labels: ProviderConfigurationLabels = ProviderConfigurationLabels(),
+    onDone: (() -> Unit)? = null,
+) {
     val errors = if (showValidationErrors) {
-        remember(state, apiKeyRequired) { state.validate(apiKeyRequired) }
+        remember(state, mode) { state.validate(mode) }
     } else {
         emptyMap()
     }
     fun errorFor(field: ProviderConfigurationField): String? = errors[field]?.let(labels::messageFor)
+    val showsIdentity = mode.identity == ProviderIdentitySource.EDITABLE
+    val showsKey = mode.apiKey != ApiKeyRequirement.HIDDEN
     val next = KeyboardOptions(imeAction = ImeAction.Next)
+    // Keep the platform's default Done behavior (hide the keyboard) when no callback is set.
+    val doneActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.kmpSpacing.small),
     ) {
-        FormTextField(
-            value = state.providerName,
-            onValueChange = { onStateChange(state.copy(providerName = it)) },
-            label = labels.providerName,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            errorText = errorFor(ProviderConfigurationField.PROVIDER_NAME),
-            keyboardOptions = next,
-        )
+        if (showsIdentity) {
+            FormTextField(
+                value = state.providerName,
+                onValueChange = { onStateChange(state.copy(providerName = it)) },
+                label = labels.providerName,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
+                errorText = errorFor(ProviderConfigurationField.PROVIDER_NAME),
+                keyboardOptions = next,
+            )
+        }
         FormTextField(
             value = state.baseUrl,
             onValueChange = { onStateChange(state.copy(baseUrl = it)) },
@@ -213,20 +330,28 @@ public fun ProviderConfigurationForm(
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             errorText = errorFor(ProviderConfigurationField.MODEL),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                imeAction = if (showsKey) ImeAction.Next else ImeAction.Done,
+            ),
+            keyboardActions = if (showsKey) KeyboardActions.Default else doneActions,
         )
-        SecretTextField(
-            value = state.apiKey,
-            onValueChange = { onStateChange(state.copy(apiKey = it)) },
-            label = if (apiKeyRequired) labels.apiKey else labels.apiKeyOptional,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            errorText = errorFor(ProviderConfigurationField.API_KEY),
-            imeAction = ImeAction.Done,
-            // Keep the platform's default Done behavior (hide the keyboard) when no callback is set.
-            keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
-            showLabel = labels.showSecret,
-            hideLabel = labels.hideSecret,
-        )
+        if (showsKey) {
+            val identityKey = if (showsIdentity) null else state.providerName
+            key(identityKey) {
+                SecretTextField(
+                    value = state.apiKey,
+                    onValueChange = { onStateChange(state.copy(apiKey = it)) },
+                    label = if (mode.apiKey == ApiKeyRequirement.REQUIRED) labels.apiKey else labels.apiKeyOptional,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
+                    errorText = errorFor(ProviderConfigurationField.API_KEY),
+                    imeAction = ImeAction.Done,
+                    keyboardActions = doneActions,
+                    showLabel = labels.showSecret,
+                    hideLabel = labels.hideSecret,
+                )
+            }
+        }
     }
 }

@@ -90,6 +90,48 @@ Skip this for a dialog whose first control is not a text field; an on-screen key
 unprompted is more disruptive there than a visible focus ring. The title is exposed as a heading so
 screen readers announce what the dialog is for.
 
+## Provider connection forms
+
+`ProviderConfigurationForm` shows four fields by default. Pass a `ProviderConfigurationMode` when the
+screen already knows the provider or the provider needs no key:
+
+```kotlin
+val mode = ProviderConfigurationMode(
+    identity = ProviderIdentitySource.EXTERNAL,
+    apiKey = ApiKeyRequirement.OPTIONAL,
+)
+ProviderConfigurationForm(
+    state = state,
+    onStateChange = { state = it },
+    mode = mode,
+    showValidationErrors = submitted,
+    onDone = { submitted = true },
+)
+Button(enabled = state.isValid(mode), onClick = onTestConnection) { Text("Test connection") }
+```
+
+| Mode | Fields shown | Validated |
+| --- | --- | --- |
+| `identity = EDITABLE` (default) | Provider name, then the rest | Provider name is required |
+| `identity = EXTERNAL` | No provider name field; set `state.providerName` to the chosen provider | Never |
+| `apiKey = REQUIRED` (default) | Key labelled `apiKey` | Blank is an error |
+| `apiKey = OPTIONAL` | Key labelled `apiKeyOptional` | Blank is valid |
+| `apiKey = HIDDEN` | No key field | Never |
+
+Rules for hidden fields:
+
+- A hidden field never produces an error, so it cannot block `isValid(mode)` or hold errors back.
+- Every edit reports a full copy of `state`, so a hidden provider name or key you supplied comes
+  back unchanged. The form never clears a hidden credential; clear it yourself if the provider
+  changes and the old key must not be reused.
+- With an external identity, switching `state.providerName` hides a revealed key again. Editing a
+  field does not.
+- The IME moves through the visible fields and the last visible one runs `onDone`, so hiding the key
+  makes Model the Done field.
+
+Testing the connection, storing the key, and choosing the provider stay in your screen. The form
+only edits and validates the values.
+
 ## Dismissal
 
 Back, Esc, and an outside tap call `onDismissRequest` while `dismissible` is `true`. When it is
