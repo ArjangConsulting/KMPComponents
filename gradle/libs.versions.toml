@@ -16,6 +16,8 @@ androidxActivity = "1.13.0"
 coil = "3.6.3"
 ktor = "3.6.2"
 kotlinxDatetime = "0.8.0"
+# Test only: the navigation-event release that `compose` resolves, used to deliver back/Esc to dialogs in UI tests.
+navigationEvent = "1.1.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
@@ -23,6 +25,7 @@ compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.re
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose" }
+navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationEvent" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 kommon-design-system = { module = "io.github.maniramezan.kommon:design-system", version.ref = "kommon" }

@@ -185,3 +185,98 @@ the same close handler.
 
 For a plain yes/no question use `ConfirmDialog`; for a message with a string body use the string
 overload of `ThemeDialog`. Both are unchanged.
+
+## On desktop
+
+Compose Multiplatform reports no soft keyboard and no system-bar insets for a desktop window, so the
+keyboard handling above has nothing to react to there:
+
+- `WindowInsets.ime` and `WindowInsets.safeDrawing` are zero on every side, so `Modifier.imePadding()`
+  and `windowInsetsPadding(WindowInsets.safeDrawing)` add no space.
+- A `ThemeDialog` never shrinks for a keyboard, and scrolling it never hides one: that only happens
+  while the IME inset is above zero.
+- In `DIALOG` mode, whether the dialog tightens its padding or moves its actions into the scrolling
+  region depends only on the window height and the font scale. In `CALLER` mode the actions are
+  always pinned.
+- Esc dismisses a dismissible dialog, like Back elsewhere. Test it with the recipe below; a key event
+  sent to a node does not reach it.
+
+## Keyboard traversal
+
+Keyboard users move through a form with Tab and Shift+Tab. A multi-line field
+(`FormTextField(singleLine = false)`), or any other control that consumes Tab, inserts the key instead
+and traps them there; add `Modifier.focusNextOnTab()` to it so Tab and Shift+Tab move focus:
+
+```kotlin
+FormTextField(
+    value = notes,
+    onValueChange = onNotesChange,
+    label = "Notes",
+    singleLine = false,
+    modifier = Modifier.fillMaxWidth().focusNextOnTab(),
+)
+```
+
+## Testing short windows and large text
+
+On desktop, `runDesktopComposeUiTest` takes a window size, and a `LocalDensity` with a larger
+`fontScale` stands in for the system text size. Together they reproduce a short window at 200% text:
+
+```kotlin
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+
+@Test
+fun `actions stay reachable on a short window at double text size`() =
+    runDesktopComposeUiTest(width = 360, height = 240) {
+        setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                KmpTheme { EditEndpointDialog() }
+            }
+        }
+        onNodeWithText("Save").performScrollTo().assertIsDisplayed()
+    }
+```
+
+Run the same test at a few sizes and scales (for example 360x240, 480x720, and 1280x800 at 1x and 2x)
+rather than one default window.
+
+### Dismissal
+
+The dialog receives Esc as a back event from the desktop window, which a Compose UI test does not
+create, so `performKeyInput { pressKey(Key.Escape) }` never reaches it. Deliver the back event
+yourself with a `DirectNavigationEventInput` on the window's navigation dispatcher. Add the
+`org.jetbrains.androidx.navigationevent:navigationevent-compose` version that your Compose
+Multiplatform release already resolves as a test dependency:
+
+```kotlin
+val back = DirectNavigationEventInput()
+setContent {
+    val dispatcher = checkNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
+    DisposableEffect(dispatcher) {
+        dispatcher.addInput(back)
+        onDispose { dispatcher.removeInput(back) }
+    }
+    KmpTheme { EditEndpointDialog(onDismissRequest = { dismissed++ }) }
+}
+runOnIdle { back.backCompleted() }
+```
+
+For an outside click, click the dialog layer's root, which covers the window, at a point outside the
+dialog: `onAllNodes(isRoot())[1].performTouchInput { click(Offset(1f, 1f)) }`. Assert both the
+dismissible case and `dismissible = false`. `ThemeDialogDismissalUiTest` in this repository runs both on desktop, the iOS simulator, and the
+browser.
+
+### Capturing a dialog image
+
+A dialog draws in its own layer, which is the second root (`onAllNodes(isRoot())[1]`). When the test
+content is only the dialog, the main root has no size and capturing it fails with
+"Can't wrap nullptr". Either capture the dialog's root, or give the host a filled surface and capture
+the main root, which then shows the window with the dialog over it:
+
+```kotlin
+setContent { KmpTheme { Surface(Modifier.fillMaxSize()) { EditEndpointDialog() } } }
+val window = onAllNodes(isRoot())[0].captureToImage()
+```
+
+`ThemeDialogCaptureDesktopTest` covers both ways and the failure.
