@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,7 @@ fun ComponentCatalog(onDarkThemeChanged: (Boolean) -> Unit = {}) {
     var reduceMotion by remember { mutableStateOf(false) }
     var controlsExpanded by remember { mutableStateOf(false) }
     var rightToLeft by remember { mutableStateOf(false) }
-    var section by remember { mutableStateOf(CatalogSection.FORMS) }
+    var section by rememberSaveable { mutableStateOf(CatalogSection.FORMS) }
     val darkTheme = themeMode.isDark(isSystemInDarkTheme())
     SideEffect { onDarkThemeChanged(darkTheme) }
     val scrollState = rememberScrollState()
