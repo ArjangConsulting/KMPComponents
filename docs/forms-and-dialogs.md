@@ -1,0 +1,102 @@
+# Forms and dialogs
+
+A recipe for putting a form in a `ThemeDialog`: text fields, selectors, an error row, and a loading
+state. The dialog owns layout and dismissal plumbing; your screen owns the state and the work.
+
+```kotlin
+if (showDialog) {
+    ThemeDialog(
+        title = "Add endpoint",
+        onDismissRequest = onClose,
+        confirmAction = ThemeDialogAction(label = "Save", enabled = !saving, onClick = onSave),
+        dismissAction = ThemeDialogAction(label = "Cancel", enabled = !saving, onClick = onClose),
+        dismissible = !saving,
+    ) {
+        FormTextField(
+            value = host,
+            onValueChange = onHostChange,
+            label = "Host",
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !saving,
+            errorText = hostError,
+        )
+        if (saving) InlineProgressIndicator(label = "Saving…")
+        saveError?.let { StatusMessage(it, Modifier.fillMaxWidth(), tone = StatusTone.ERROR) }
+    }
+}
+```
+
+The catalog's "Form dialog" example (`FormDialogCatalog.kt` in `sample/`) runs this pattern.
+
+## Visibility
+
+There is no `visible` parameter. Compose the dialog while it should be on screen and leave it out
+otherwise, as with `ConfirmDialog`. Keep form state in your own state holder (a view model or a
+hoisted `remember`) so closing the dialog on success and reopening it starts from a state you chose.
+
+## Scroll ownership
+
+The dialog is laid out inside the safe-drawing insets (the soft keyboard and system bars), so it
+shrinks to the space they leave and the actions stay reachable on a short window, with the keyboard
+open in landscape too, and at 200% text. The actions are pinned below the body and the title scrolls
+with the body in `DIALOG` mode. When the space cannot fit a usable body, a `DIALOG` dialog tightens
+its padding and keeps the actions pinned, so they stay in view above a soft keyboard. Only when even
+the tightened, pinned action row does not fit (large font scales on a very short window, the limit
+grows with the font scale) does it move the actions to the end of the scrolling region, so the labels
+keep their full height and are reached by scrolling instead of being clipped. `bodyScroll` says who
+owns that scroll:
+
+| `bodyScroll` | Use for | Rule |
+| --- | --- | --- |
+| `ThemeDialogBodyScroll.DIALOG` (default) | Short forms: a few fields and messages. | The dialog wraps the body in one vertical scroll. Do not put a `LazyColumn`, or any other unbounded vertical scrollable, inside. |
+| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The title and body are bounded but do not scroll; the title and the actions stay pinned at every height. Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
+
+Never nest a vertically scrolling parent around a lazy list; Compose cannot measure the list with
+infinite height. Pick exactly one owner.
+
+## Loading
+
+Keep the dialog open while work runs and show progress in the body (`InlineProgressIndicator`
+announces its label). While it runs:
+
+- disable the fields so the submitted values cannot change (`enabled = false`),
+- set `enabled = false` on the action that would start the work again,
+- decide whether the user may cancel. If not, set `dismissible = false` and disable the dismiss
+  action; if so, leave the dismiss action enabled and cancel the work in its handler.
+
+`confirmAction` and `dismissAction` carry independent `enabled` and `emphasis` values. By default
+the confirm action is a filled `PrimaryButton` and the dismiss action an outlined `SecondaryButton`;
+set `emphasis` to swap them, for example when the safe choice should be the prominent one.
+
+## Errors
+
+Show a field's validation message with `FormTextField(errorText = ...)` and a request-level failure
+with `StatusMessage(tone = StatusTone.ERROR)`. Both announce themselves politely when they appear.
+Validate on submit or after the user leaves a field, not on every keystroke, and clear a field's error
+when its value changes.
+
+## Focus
+
+Compose does not move focus into a dialog's fields for you. To start typing immediately, attach a
+`FocusRequester` to the first field and request focus once when the dialog enters the composition:
+
+```kotlin
+val first = remember { FocusRequester() }
+LaunchedEffect(Unit) { first.requestFocus() }
+FormTextField(value, onValueChange, label = "Host", modifier = Modifier.focusRequester(first))
+```
+
+Skip this for a dialog whose first control is not a text field; an on-screen keyboard that opens
+unprompted is more disruptive there than a visible focus ring. The title is exposed as a heading so
+screen readers announce what the dialog is for.
+
+## Dismissal
+
+Back, Esc, and an outside tap call `onDismissRequest` while `dismissible` is `true`. When it is
+`false` the dialog ignores all three, so a blocked dialog still needs a visible way out once the work
+ends (success closes it, failure re-enables the actions). Dismissing never calls a confirm handler.
+`dismissAction` is an ordinary button and is not tied to `onDismissRequest`; usually point both at
+the same close handler.
+
+For a plain yes/no question use `ConfirmDialog`; for a message with a string body use the string
+overload of `ThemeDialog`. Both are unchanged.

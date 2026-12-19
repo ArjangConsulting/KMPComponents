@@ -31,7 +31,7 @@ to recommend to consumers. Building or reading this checkout does not establish 
 | Searchable grouped choices | `SelectionListContent` or `SelectionList` | Inline bounded content versus a modal sheet; the caller owns selected IDs and dismissal. |
 | Clickable/selectable row, display-only row | `ContentRow` or `ThemeListItem` | Keep secondary actions independently focusable. |
 | Section navigation, compact tabs, window-adaptive navigation | `SidebarNavigation`, `TabChipRow`, `AdaptiveNavScaffold` | These compose destinations; the app still owns routing and back-stack behavior. |
-| Confirmation, custom dialog, sheet | `ConfirmDialog`, `ThemeDialog`, `BottomSheet` | The app owns visibility and confirmed work. |
+| Confirmation, custom dialog, sheet | `ConfirmDialog`, `ThemeDialog`, `BottomSheet` | The app owns visibility and confirmed work. For a form body, use the `ThemeDialog` overload with a content slot; see [Forms and dialogs](../../../docs/forms-and-dialogs.md). |
 | Inline status, notice with actions, transient feedback | `StatusMessage`, `NoticeCard`, `ToastHost`/`ThemeSnackbar` | Toasts use `ToastHostState`; standalone snackbars do not manage a queue. |
 | Initial loading, pagination, blocked operation | `LoadingState`/`Skeleton`, `LoadMoreFooter`, `LoadingOverlay` | Do not use an interaction-blocking overlay for ordinary background work. |
 | Resizable panes, width cap, wrapping controls | `HorizontalSplitPane`/`VerticalSplitPane`, `AdaptiveContentContainer`, `FlowLayout` | Pane fractions are controlled; width caps do not supply app navigation. |
