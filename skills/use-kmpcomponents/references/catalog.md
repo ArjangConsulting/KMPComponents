@@ -10,6 +10,9 @@ version before copying a signature. A name in this index does not prove it exist
 older release. Core imports use `io.github.maniramezan.kmpcomponents`; the image module
 uses `io.github.maniramezan.kmpcomponents.image` and has the same targets.
 
+Pass arguments by name: many components take `modifier` first, and parameter order can change
+between releases.
+
 ## Theme and forms
 
 | Components | Purpose | Source |
@@ -22,7 +25,7 @@ uses `io.github.maniramezan.kmpcomponents.image` and has the same targets.
 | `FormTextField` | Outlined text field with label, placeholder, and supporting/error text. | [FormTextField.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/FormTextField.kt) |
 | `SecretTextField` | Masked field with a Show/Hide text or eye-icon toggle and a password keyboard without autocorrect. | [FormTextField.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/FormTextField.kt) |
 | `ProviderConfigurationForm` | Provider name, base URL, model, and API key fields with validation, built from the fields above. The `ProviderConfigurationMode` overload takes the provider from outside the form (`ProviderIdentitySource.EXTERNAL`) and hides or makes optional the key (`ApiKeyRequirement`); hidden fields are preserved and never block submission. | [ProviderConfiguration.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/ProviderConfiguration.kt) |
-| `ScrollableForm` | Full-size vertical scroll for form screens with token spacing and padding and a caller-owned `ScrollState`; a focused field scrolls into view. Not for lazy content. | [ScrollableForm.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/ScrollableForm.kt) |
+| `ScrollableForm` | Full-size vertical scroll for form screens with token spacing and padding and a caller-owned `ScrollState`; a focused field scrolls into view. Not for lazy content. Default padding is medium on all sides (pass `contentPadding = PaddingValues()` when the host already insets); all parameters are optional and the first is `modifier`, so pass arguments by name. | [ScrollableForm.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/ScrollableForm.kt) |
 | `CheckStatus` / `CheckStatusRow` | State and one-line display of an on-demand check such as "Test connection" (idle, spinner, success, failure). Results are announced. | [CheckStatus.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/CheckStatus.kt) |
 | `MenuPicker` | Labeled dropdown field for picking one item of any type, for forms where a segmented control does not fit. | [MenuPicker.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/MenuPicker.kt) |
 | `SearchField` | Single-line search field with a search glyph, a clear button, and a keyboard Search action. A blank placeholder draws none. | [SearchField.kt](https://github.com/ArjangConsulting/KMPComponents/blob/main/components/src/commonMain/kotlin/io/github/maniramezan/kmpcomponents/SearchField.kt) |

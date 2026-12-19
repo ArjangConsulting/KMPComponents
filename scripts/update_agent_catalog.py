@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "skills/use-kmpcomponents/references/catalog.md"
 REPOSITORY = "https://github.com/ArjangConsulting/KMPComponents/blob/main/"
 FUNCTION = re.compile(
-    r"\bpublic\s+(?:suspend\s+)?fun\s+(?:<[^>]+>\s*)?"
+    r"\bpublic\s+(?:(?:suspend|inline)\s+)*fun\s+(?:<[^>]+>\s*)?"
     r"(?:[\w<>?.]+\.)?([A-Za-z_]\w*)\s*\("
 )
 DECLARATION = re.compile(
@@ -41,6 +41,9 @@ def catalog():
         "version before copying a signature. A name in this index does not prove it exists in an",
         "older release. Core imports use `io.github.maniramezan.kmpcomponents`; the image module",
         "uses `io.github.maniramezan.kmpcomponents.image` and has the same targets.",
+        "",
+        "Pass arguments by name: many components take `modifier` first, and parameter order can change",
+        "between releases.",
     ]
     count = 0
     for line in section.splitlines():

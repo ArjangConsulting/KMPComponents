@@ -141,7 +141,11 @@ only edits and validates the values.
 
 For a full screen of fields (not a dialog), `ScrollableForm` is a full-size vertical scroll whose
 children are spaced, and whose content is inset, by spacing tokens. You own the scroll position and
-the fields; the form owns the layout:
+the fields; the form owns the layout.
+
+All parameters are optional and the first is `modifier`, so pass arguments by name. The default
+`contentPadding` is the medium spacing on all sides, so a host that already insets its content (a
+scaffold with content padding, a card, a dialog body) would inset twice.
 
 ```kotlin
 val scroll = rememberScrollState()
@@ -157,6 +161,11 @@ ScrollableForm(scrollState = scroll, modifier = Modifier.imePadding()) {
   not consume window insets itself.
 - `contentPadding` and `verticalArrangement` default to the medium spacing token; pass your own to
   change them. The padding scrolls with the content.
+- Hosted, no padding: when the host already insets its content, remove the form's own inset with
+  `ScrollableForm(contentPadding = PaddingValues()) { ... }`. Keep the default when the form fills
+  the screen edge to edge and nothing else insets it.
+- `ScrollableForm` is `inline` like `Column`, so `content` may do a non-local `return` from the
+  enclosing function.
 - Never put a `LazyColumn` or another vertical scrollable inside it (see Scroll ownership above).
   A long or lazy form body should be a `LazyColumn` on its own.
 - There is no footer slot. To keep actions pinned, put the form in a `Column` with

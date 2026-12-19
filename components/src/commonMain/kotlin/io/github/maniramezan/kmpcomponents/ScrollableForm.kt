@@ -18,6 +18,15 @@ import androidx.compose.ui.Modifier
  * [verticalArrangement] and inset by [contentPadding], both from the spacing tokens by default.
  * The padding scrolls with the content, so the last field is not stuck against the bottom edge.
  *
+ * [contentPadding] defaults to the medium spacing on all sides. A host that already insets its
+ * content (a scaffold with content padding, a card, a dialog body) would inset twice, so pass
+ * `contentPadding = PaddingValues()` when hosted that way.
+ *
+ * Every parameter is optional and the first is [modifier], so pass arguments by name.
+ *
+ * Like [Column], this function is `inline`, so [content] may use a non-local `return` from the
+ * enclosing function.
+ *
  * [scrollState] is owned by the caller so a screen can read or restore the position; the default
  * is remembered and saved. A focused text field scrolls into view as it does in any scrolling
  * [Column]. To keep a field visible above the on-screen keyboard, give the form (or an ancestor)
@@ -30,7 +39,7 @@ import androidx.compose.ui.Modifier
  * in a [Column] above the footer.
  */
 @Composable
-public fun ScrollableForm(
+public inline fun ScrollableForm(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     contentPadding: PaddingValues = PaddingValues(MaterialTheme.kmpSpacing.medium),
