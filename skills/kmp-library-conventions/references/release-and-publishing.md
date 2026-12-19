@@ -42,3 +42,18 @@ to a new repo.
 - Gate releases with a repository variable (`RELEASES_ENABLED`) until the maintainer has reviewed the
   repo. Do not remove the gate or set the variable.
 - Aggregated Dokka output goes to GitHub Pages after CI passes on `main`.
+
+## GitHub releases
+
+- Do not make the GitHub release public before the artifacts resolve. The Central Portal accepts a
+  deployment well before `repo1.maven.org` serves it (20 minutes or more has been seen), so a
+  consumer who acts on the announcement can fail to resolve the version. Create the release as a
+  draft (Release Please `"draft": true` plus `"force-tag-creation": true`, so the tag exists for the
+  publish job), poll Maven Central for every published module's `.pom`, `.module`, and the platform
+  `.module` files its `available-at` entries name, then publish the draft. Keep the wait in its own
+  job so re-running it after a timeout does not republish.
+- Every release's notes state the Kotlin and Compose Multiplatform versions it was built with, the
+  previous release's versions, and the minimum consumer Kotlin version. A library built with a newer
+  Kotlin forces that kotlin-stdlib on consumers; JVM and Android consumers one minor release behind
+  may still compile, but that is observed, not guaranteed, so say so. Generate the block from the
+  version catalog at the tag and the previous tag rather than writing it by hand.

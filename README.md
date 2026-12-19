@@ -63,6 +63,26 @@ The image artifact has the same targets as the core library. On the web there is
 On Android, network images need `<uses-permission android:name="android.permission.INTERNET" />`
 in the app manifest. Both artifacts share one version.
 
+## Compatibility
+
+The current source builds with the toolchain below, from `gradle/libs.versions.toml`. Each
+GitHub release opens with a **Compatibility** section naming the Kotlin and Compose Multiplatform
+versions that release was built with and the previous release's, so a toolchain move is visible
+before you upgrade.
+
+| Component | Version |
+| --- | --- |
+| Kotlin | 2.5.0 |
+| Compose Multiplatform | 1.12.2 |
+| Compose Material 3 | 1.9.0 |
+| Android Gradle plugin | 9.1.1 (compileSdk 37, minSdk 26) |
+| JVM bytecode | 17 |
+
+Use the same Kotlin version or newer. The published artifacts depend on the kotlin-stdlib they were
+built with, so Gradle upgrades an older project's kotlin-stdlib to that version. JVM and Android
+projects one Kotlin minor release behind may still compile, but that setup is not tested. For iOS
+and Wasm targets, an older Kotlin compiler is not guaranteed to read klibs built by a newer one.
+
 ## Quick start
 
 ```kotlin
@@ -105,7 +125,7 @@ or browse the copy for the latest release on
 | `SectionCard` | Titled group of content with optional description and header action. Title is an accessibility heading. |
 | `FormTextField` | Outlined text field with label, placeholder, and supporting/error text. |
 | `SecretTextField` | Masked field with a Show/Hide text or eye-icon toggle and a password keyboard without autocorrect. |
-| `ProviderConfigurationForm` | Provider name, base URL, model, and API key fields with validation, built from the fields above. The `ProviderConfigurationMode` overload takes the provider from outside the form (`ProviderIdentitySource.EXTERNAL`) and hides or makes optional the key (`ApiKeyRequirement`); hidden fields are preserved and never block submission. |
+| `ProviderConfigurationForm` | Provider name, base URL, model, and API key fields with validation, built from the fields above. The `ProviderConfigurationMode` overload takes the provider from outside the form (`ProviderIdentitySource.EXTERNAL`) and hides or makes optional the key (`ApiKeyRequirement`); hidden fields are preserved and never block submission. `showErrorsFor` plus `onFieldFocusLost` shows each field's error once the caller has recorded that the user left it. |
 | `ScrollableForm` | Full-size vertical scroll for form screens with token spacing and padding and a caller-owned `ScrollState`; a focused field scrolls into view. Not for lazy content. Default padding is medium on all sides (pass `contentPadding = PaddingValues()` when the host already insets); all parameters are optional and the first is `modifier`, so pass arguments by name. |
 | `CheckStatus` / `CheckStatusRow` | State and one-line display of an on-demand check such as "Test connection" (idle, spinner, success, failure). Results are announced. |
 | `MenuPicker` | Labeled dropdown field for picking one item of any type, for forms where a segmented control does not fit. |

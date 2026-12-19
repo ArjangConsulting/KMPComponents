@@ -331,4 +331,17 @@ section keeps only this repo's concrete values.
 - Release Please lists a change twice when it reached `main` through stacked merge commits.
   `release.yml` runs `scripts/dedupe_release_notes.py` over the published notes to keep one entry per
   subject.
+- Release Please creates the GitHub release as a draft and creates its tag at once (`draft` and
+  `force-tag-creation` in `release-please-config.json`). `release.yml` publishes to Maven Central,
+  then its `await-maven-central` job runs `scripts/wait_for_maven_central.py` until every published
+  module's `.pom`, `.module`, and platform `.module` files resolve from `repo1.maven.org` (90-minute
+  limit). Only then does `create-github-release` write the notes and publish the draft, so the
+  announcement never precedes resolvable artifacts. If the wait times out, the release stays a
+  draft: re-run the failed jobs, which does not publish to Maven Central again.
+- Every release's notes open with a `## Compatibility` block from
+  `scripts/release_compatibility_note.py`: the Kotlin and Compose Multiplatform versions in
+  `gradle/libs.versions.toml` at the tag, the previous tag's versions, and the minimum consumer
+  Kotlin version. A library built with a newer Kotlin forces that kotlin-stdlib on consumers, so a
+  toolchain move must never reach a release silently. When you change `kotlin`, `compose`,
+  `composeMaterial3`, or `agp`, update the README's Compatibility table in the same PR.
 - The hosted API reference is published from release tags only, so it matches Maven Central.

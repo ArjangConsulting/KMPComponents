@@ -6,6 +6,8 @@
       "skip-changelog": true,
       "bump-minor-pre-major": true,
       "include-v-in-tag": false,
+      "draft": true,
+      "force-tag-creation": true,
       "extra-files": [
         "README.md"
       ]

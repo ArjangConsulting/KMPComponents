@@ -225,4 +225,60 @@ class ProviderConfigurationTest {
         assertFalse(sentinel in state.toString())
         assertFalse(sentinel in mode.toString())
     }
+
+    private val twoErrors = mapOf(
+        ProviderConfigurationField.PROVIDER_NAME to ProviderConfigurationError.REQUIRED,
+        ProviderConfigurationField.BASE_URL to ProviderConfigurationError.INVALID_URL,
+    )
+
+    @Test
+    fun `showing all errors returns every error`() {
+        assertEquals(
+            twoErrors,
+            providerErrorsToShow(twoErrors, showAll = true, showFor = setOf(ProviderConfigurationField.MODEL)),
+        )
+    }
+
+    @Test
+    fun `nothing shows without the flag or a listed field`() {
+        assertEquals(emptyMap(), providerErrorsToShow(twoErrors, showAll = false, showFor = emptySet()))
+    }
+
+    @Test
+    fun `only listed fields that have an error show`() {
+        val shown = providerErrorsToShow(
+            twoErrors,
+            showAll = false,
+            showFor = setOf(ProviderConfigurationField.BASE_URL, ProviderConfigurationField.MODEL),
+        )
+        assertEquals(mapOf(ProviderConfigurationField.BASE_URL to ProviderConfigurationError.INVALID_URL), shown)
+    }
+
+    @Test
+    fun `a listed field with no error adds nothing`() {
+        assertEquals(
+            emptyMap(),
+            providerErrorsToShow(emptyMap(), showAll = false, showFor = ProviderConfigurationField.entries.toSet()),
+        )
+    }
+
+    @Test
+    fun `a hidden field is never shown even when listed`() {
+        val mode = ProviderConfigurationMode(
+            identity = ProviderIdentitySource.EXTERNAL,
+            apiKey = ApiKeyRequirement.HIDDEN,
+        )
+        val errors = ProviderConfigurationState().validate(mode)
+        val shown = providerErrorsToShow(errors, showAll = false, showFor = ProviderConfigurationField.entries.toSet())
+        assertEquals(
+            setOf(ProviderConfigurationField.BASE_URL, ProviderConfigurationField.MODEL),
+            shown.keys,
+        )
+    }
+
+    @Test
+    fun `the default base url placeholder is https and null is allowed`() {
+        assertEquals("https://", ProviderConfigurationLabels().baseUrlPlaceholder)
+        assertEquals(null, ProviderConfigurationLabels(baseUrlPlaceholder = null).baseUrlPlaceholder)
+    }
 }

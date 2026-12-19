@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.maniramezan.kmpcomponents.ApiKeyRequirement
 import io.github.maniramezan.kmpcomponents.MenuPicker
+import io.github.maniramezan.kmpcomponents.ProviderConfigurationField
 import io.github.maniramezan.kmpcomponents.ProviderConfigurationForm
 import io.github.maniramezan.kmpcomponents.ProviderConfigurationMode
 import io.github.maniramezan.kmpcomponents.ProviderConfigurationState
@@ -40,6 +41,8 @@ internal fun ProviderModesDemo() {
     var apiKey by remember { mutableStateOf(ApiKeyRequirement.OPTIONAL) }
     var provider by remember { mutableStateOf(ProviderConfigurationState(providerName = exampleProviders.first())) }
     var showValidation by remember { mutableStateOf(false) }
+    var validateOnLeave by remember { mutableStateOf(true) }
+    var touched by remember { mutableStateOf(emptySet<ProviderConfigurationField>()) }
     val mode = ProviderConfigurationMode(identity = identity, apiKey = apiKey)
 
     SectionCard(
@@ -74,12 +77,19 @@ internal fun ProviderModesDemo() {
             onStateChange = { provider = it },
             mode = mode,
             showValidationErrors = showValidation,
+            showErrorsFor = if (validateOnLeave) touched else emptySet(),
+            onFieldFocusLost = { touched += it },
             onDone = { showValidation = true },
+        )
+        ThemeSwitch(
+            checked = validateOnLeave,
+            onCheckedChange = { validateOnLeave = it },
+            label = "Validate each field after leaving it",
         )
         ThemeSwitch(
             checked = showValidation,
             onCheckedChange = { showValidation = it },
-            label = "Show validation errors",
+            label = "Show every error now (after a submit attempt)",
         )
         if (provider.isValid(mode)) {
             StatusMessage("Ready to test the connection.", tone = StatusTone.SUCCESS)

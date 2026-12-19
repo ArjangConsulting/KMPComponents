@@ -8,9 +8,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 
@@ -151,6 +154,10 @@ public data class ProviderConfigurationMode(
 /**
  * Validates every field and returns the first problem found per field; an empty map means valid.
  *
+ * This is shorthand for the [ProviderConfigurationMode] overload with an editable identity and an
+ * API key that is required or optional. Both overloads are supported; use the mode overload for an
+ * external identity or a hidden key.
+ *
  * All fields are required except [ProviderConfigurationState.apiKey] when [apiKeyRequired] is
  * false. [ProviderConfigurationState.baseUrl] must be an absolute `http` or `https` URL with a
  * valid host name, IPv4 address, or bracketed IPv6 address and, if present, a port from 1 to 65535.
@@ -170,7 +177,12 @@ public fun ProviderConfigurationState.validate(
     }
 }
 
-/** Whether [validate] finds no problem, with the same [apiKeyRequired] rule. */
+/**
+ * Whether [validate] finds no problem, with the same [apiKeyRequired] rule.
+ *
+ * Shorthand for the [ProviderConfigurationMode] overload with an editable identity; both overloads
+ * are supported.
+ */
 public fun ProviderConfigurationState.isValid(apiKeyRequired: Boolean = true): Boolean =
     validate(apiKeyRequired).isEmpty()
 
@@ -200,7 +212,27 @@ public fun ProviderConfigurationState.validate(
 /** Whether [validate] finds no problem for the fields [mode] shows. */
 public fun ProviderConfigurationState.isValid(mode: ProviderConfigurationMode): Boolean = validate(mode).isEmpty()
 
-/** Localizable strings for [ProviderConfigurationForm]. */
+/**
+ * The part of [errors] a form displays: all of it when [showAll] is true, otherwise only the fields
+ * in [showFor]. A field absent from [errors] never appears, so a hidden or valid field adds nothing.
+ */
+internal fun providerErrorsToShow(
+    errors: Map<ProviderConfigurationField, ProviderConfigurationError>,
+    showAll: Boolean,
+    showFor: Set<ProviderConfigurationField>,
+): Map<ProviderConfigurationField, ProviderConfigurationError> = when {
+    showAll -> errors
+    showFor.isEmpty() -> emptyMap()
+    else -> errors.filterKeys { it in showFor }
+}
+
+/**
+ * Localizable strings for [ProviderConfigurationForm].
+ *
+ * [baseUrlPlaceholder] is the hint shown in the empty base URL field. Null means no placeholder:
+ * the field has no placeholder slot at all. An empty string is not the same as null: it still
+ * creates an empty slot.
+ */
 @Immutable
 public data class ProviderConfigurationLabels(
     public val providerName: String = "Provider name",
@@ -212,7 +244,7 @@ public data class ProviderConfigurationLabels(
     public val invalidUrlError: String = "Enter a URL starting with http:// or https://",
     public val showSecret: String = "Show",
     public val hideSecret: String = "Hide",
-    public val baseUrlPlaceholder: String = "https://",
+    public val baseUrlPlaceholder: String? = "https://",
 ) {
     public fun messageFor(error: ProviderConfigurationError): String = when (error) {
         ProviderConfigurationError.REQUIRED -> requiredError
@@ -226,9 +258,11 @@ public data class ProviderConfigurationLabels(
  *
  * Validation messages are hidden until [showValidationErrors] is true, typically after the user
  * first tries to submit. The IME advances field by field and the last field's Done action invokes
- * [onDone]. [apiKeyRequired] false relabels the key as optional and accepts a blank key. To
- * supply the provider from outside the form or to hide the key, use the overload that takes a
- * [ProviderConfigurationMode].
+ * [onDone]. [apiKeyRequired] false relabels the key as optional and accepts a blank key.
+ *
+ * This is shorthand for the [ProviderConfigurationMode] overload with an editable identity; both
+ * overloads are supported. Use the mode overload for an external identity or a hidden key, and for
+ * per-field error display ([showValidationErrors] here is all-or-nothing).
  */
 @Composable
 public fun ProviderConfigurationForm(
@@ -255,22 +289,8 @@ public fun ProviderConfigurationForm(
     )
 }
 
-/**
- * Stateless form for [ProviderConfigurationState] that shows the fields [mode] selects.
- *
- * With [ProviderIdentitySource.EXTERNAL] the provider name field is omitted; the caller sets
- * [ProviderConfigurationState.providerName] to the provider it chose and the form keeps it through
- * every edit. With [ApiKeyRequirement.HIDDEN] the key field is omitted; a stored key stays in the
- * state, is not validated, and is not cleared. Every change reaches [onStateChange] as a full copy
- * of [state], so hidden values are always carried along. Connection testing and persistence stay
- * with the caller.
- *
- * Validation messages are hidden until [showValidationErrors] is true and cover only the visible
- * fields (see [validate]). The IME advances through the visible fields and the last visible
- * field's Done action invokes [onDone]. The key's reveal state resets when an external
- * [ProviderConfigurationState.providerName] changes, so a switch never leaves another provider's
- * key revealed; it is not reset by edits.
- */
+/** Retained for binary compatibility; use the overload with per-field error display. */
+@Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
 @Composable
 public fun ProviderConfigurationForm(
     state: ProviderConfigurationState,
@@ -282,8 +302,60 @@ public fun ProviderConfigurationForm(
     labels: ProviderConfigurationLabels = ProviderConfigurationLabels(),
     onDone: (() -> Unit)? = null,
 ) {
-    val errors = if (showValidationErrors) {
-        remember(state, mode) { state.validate(mode) }
+    ProviderConfigurationForm(
+        state = state,
+        onStateChange = onStateChange,
+        mode = mode,
+        modifier = modifier,
+        enabled = enabled,
+        showValidationErrors = showValidationErrors,
+        labels = labels,
+        showErrorsFor = emptySet(),
+        onFieldFocusLost = null,
+        onDone = onDone,
+    )
+}
+
+/**
+ * Stateless form for [ProviderConfigurationState] that shows the fields [mode] selects.
+ *
+ * With [ProviderIdentitySource.EXTERNAL] the provider name field is omitted; the caller sets
+ * [ProviderConfigurationState.providerName] to the provider it chose and the form keeps it through
+ * every edit. With [ApiKeyRequirement.HIDDEN] the key field is omitted; a stored key stays in the
+ * state, is not validated, and is not cleared. Every change reaches [onStateChange] as a full copy
+ * of [state], so hidden values are always carried along. Connection testing and persistence stay
+ * with the caller.
+ *
+ * A field shows its validation message when [showValidationErrors] is true or the field is in
+ * [showErrorsFor]; messages cover only the visible fields (see [validate]). Use
+ * [showValidationErrors] to reveal everything after a submit attempt, and [showErrorsFor] to reveal
+ * a field once the user has left it. The form keeps no "touched" state: the caller owns it and
+ * [onFieldFocusLost] reports each field that loses focus, for example
+ * `onFieldFocusLost = { touched += it }` with `showErrorsFor = touched`. Moving focus between a field
+ * and its own controls (the key's show/hide toggle) is not a loss, and a hidden field never
+ * reports. A field removed from the composition while focused is not reported.
+ *
+ * The IME advances through the visible fields and the last visible field's Done action invokes
+ * [onDone]. The key's reveal state resets when an external [ProviderConfigurationState.providerName]
+ * changes, so a switch never leaves another provider's key revealed; it is not reset by edits.
+ */
+@Composable
+public fun ProviderConfigurationForm(
+    state: ProviderConfigurationState,
+    onStateChange: (ProviderConfigurationState) -> Unit,
+    mode: ProviderConfigurationMode,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    showValidationErrors: Boolean = false,
+    labels: ProviderConfigurationLabels = ProviderConfigurationLabels(),
+    showErrorsFor: Set<ProviderConfigurationField> = emptySet(),
+    onFieldFocusLost: ((ProviderConfigurationField) -> Unit)? = null,
+    onDone: (() -> Unit)? = null,
+) {
+    val errors = if (showValidationErrors || showErrorsFor.isNotEmpty()) {
+        remember(state, mode, showValidationErrors, showErrorsFor) {
+            providerErrorsToShow(state.validate(mode), showValidationErrors, showErrorsFor)
+        }
     } else {
         emptyMap()
     }
@@ -303,7 +375,10 @@ public fun ProviderConfigurationForm(
                 value = state.providerName,
                 onValueChange = { onStateChange(state.copy(providerName = it)) },
                 label = labels.providerName,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().reportsFocusLost(
+                    ProviderConfigurationField.PROVIDER_NAME,
+                    onFieldFocusLost,
+                ),
                 enabled = enabled,
                 errorText = errorFor(ProviderConfigurationField.PROVIDER_NAME),
                 keyboardOptions = next,
@@ -313,7 +388,7 @@ public fun ProviderConfigurationForm(
             value = state.baseUrl,
             onValueChange = { onStateChange(state.copy(baseUrl = it)) },
             label = labels.baseUrl,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().reportsFocusLost(ProviderConfigurationField.BASE_URL, onFieldFocusLost),
             enabled = enabled,
             placeholder = labels.baseUrlPlaceholder,
             errorText = errorFor(ProviderConfigurationField.BASE_URL),
@@ -327,7 +402,7 @@ public fun ProviderConfigurationForm(
             value = state.model,
             onValueChange = { onStateChange(state.copy(model = it)) },
             label = labels.model,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().reportsFocusLost(ProviderConfigurationField.MODEL, onFieldFocusLost),
             enabled = enabled,
             errorText = errorFor(ProviderConfigurationField.MODEL),
             keyboardOptions = KeyboardOptions(
@@ -343,7 +418,10 @@ public fun ProviderConfigurationForm(
                     value = state.apiKey,
                     onValueChange = { onStateChange(state.copy(apiKey = it)) },
                     label = if (mode.apiKey == ApiKeyRequirement.REQUIRED) labels.apiKey else labels.apiKeyOptional,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().reportsFocusLost(
+                        ProviderConfigurationField.API_KEY,
+                        onFieldFocusLost,
+                    ),
                     enabled = enabled,
                     errorText = errorFor(ProviderConfigurationField.API_KEY),
                     imeAction = ImeAction.Done,
@@ -353,5 +431,24 @@ public fun ProviderConfigurationForm(
                 )
             }
         }
+    }
+}
+
+/**
+ * Calls [onLost] with [field] when focus leaves this element or any descendant for somewhere outside
+ * it. Focus that moves between descendants (a field and its trailing control) keeps `hasFocus` true
+ * and so is not a loss.
+ */
+@Composable
+private fun Modifier.reportsFocusLost(
+    field: ProviderConfigurationField,
+    onLost: ((ProviderConfigurationField) -> Unit)?,
+): Modifier {
+    val latest by rememberUpdatedState(onLost)
+    val hadFocus = remember { booleanArrayOf(false) }
+    return onFocusChanged { state ->
+        val lost = hadFocus[0] && !state.hasFocus
+        hadFocus[0] = state.hasFocus
+        if (lost) latest?.invoke(field)
     }
 }
