@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * A two-button confirmation dialog ("Delete all variants?", "Allow Amoo to reinstall the app?").
+ * A two-button confirmation dialog ("Delete all variants?", "Replace the saved draft?").
  *
  * With [destructive], the confirm button uses the error color. Dismissing (outside tap, back, Esc)
  * calls [onDismiss], never [onConfirm]. Show it conditionally; it has no visibility parameter.
