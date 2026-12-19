@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 // Interaction tests for lists, paging, showcase rows, flip cards, and navigation bars.
 @OptIn(ExperimentalTestApi::class)
@@ -114,6 +116,208 @@ class NavigationUiTest {
         callback = { second += it }
         waitForIdle()
         assertEquals(listOf(1), second)
+    }
+
+    private fun pagesOf(count: Int) = List(count) { PaginationPage("Page title ${it + 1}") }
+
+    @Test
+    fun `caller owned pager with a zero count over empty pages renders nothing and reports nothing`() =
+        runComposeUiTest {
+            val reported = mutableListOf<Int>()
+            setContent {
+                KmpTheme {
+                    val pagerState = rememberPagerState { 0 }
+                    PaginatedContent(
+                        pages = emptyList(),
+                        pagerState = pagerState,
+                        showScrollHint = false,
+                        onPageChanged = { reported += it },
+                    ) { _, _ -> Text("Body") }
+                }
+            }
+            waitForIdle()
+            onNodeWithText("Body").assertDoesNotExist()
+            assertEquals(emptyList(), reported)
+        }
+
+    @Test
+    fun `caller owned pager that reports pages over an empty list fails`() = runComposeUiTest {
+        val failure = assertFailsWith<IllegalStateException> {
+            setContent {
+                KmpTheme {
+                    val pagerState = rememberPagerState { 3 }
+                    PaginatedContent(
+                        pages = emptyList(),
+                        pagerState = pagerState,
+                        showScrollHint = false,
+                    ) { _, _ -> Text("Body") }
+                }
+            }
+            waitForIdle()
+        }
+        assertEquals(true, "0 pages" in failure.message.orEmpty(), failure.message)
+        assertEquals(true, "pageCount is 3" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun `pager count above the page list that persists fails with both counts and the fix`() = runComposeUiTest {
+        val failure = assertFailsWith<IllegalStateException> {
+            setContent {
+                KmpTheme {
+                    val pagerState = rememberPagerState(initialPage = 3) { 4 }
+                    PaginatedContent(
+                        pages = pagesOf(2),
+                        pagerState = pagerState,
+                        showScrollHint = false,
+                    ) { index, _ -> Text("Body $index") }
+                }
+            }
+            waitForIdle()
+        }
+        val message = failure.message.orEmpty()
+        assertEquals(true, "2 pages" in message && "pageCount is 4" in message, message)
+        assertEquals(true, "pageCount = { pages.size }" in message, message)
+    }
+
+    @Test
+    fun `pager count below the page list that persists fails`() = runComposeUiTest {
+        val failure = assertFailsWith<IllegalStateException> {
+            setContent {
+                KmpTheme {
+                    val pagerState = rememberPagerState { 2 }
+                    PaginatedContent(
+                        pages = pagesOf(4),
+                        pagerState = pagerState,
+                        showScrollHint = false,
+                    ) { index, _ -> Text("Body $index") }
+                }
+            }
+            waitForIdle()
+        }
+        assertEquals(true, "4 pages" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun `page count check passes for equal counts and names both counts when they differ`() {
+        checkPageCountsMatch(pageListSize = 3, pagerPageCount = 3)
+        checkPageCountsMatch(pageListSize = 0, pagerPageCount = 0)
+        val failure = assertFailsWith<IllegalStateException> {
+            checkPageCountsMatch(pageListSize = 2, pagerPageCount = 5)
+        }
+        val message = failure.message.orEmpty()
+        assertEquals(true, "2 pages" in message && "pageCount is 5" in message, message)
+        assertEquals(true, "pageCount = { pages.size }" in message, message)
+    }
+
+    @Test
+    fun `library owned pager never fails when the page list changes size`() = runComposeUiTest {
+        var total by mutableIntStateOf(3)
+        setContent {
+            KmpTheme {
+                PaginatedContent(
+                    pages = pagesOf(total),
+                    showScrollHint = false,
+                    initialPage = 2,
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        total = 1
+        waitForIdle()
+        total = 4
+        waitForIdle()
+        onNodeWithContentDescription("Position 1 of 4").assertExists()
+    }
+
+    @Test
+    fun `list shrinking a frame before the pager follows stays safe and then matches`() = runComposeUiTest {
+        val reported = mutableListOf<Int>()
+        var pageTotal by mutableIntStateOf(3)
+        var pagerTotal by mutableIntStateOf(3)
+        mainClock.autoAdvance = false
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState(initialPage = 2) { pagerTotal }
+                PaginatedContent(
+                    pages = pagesOf(pageTotal),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    onPageChanged = { reported += it },
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("Body 2").assertExists()
+        onNodeWithContentDescription("Position 3 of 3").assertExists()
+
+        pageTotal = 2
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("Body 2").assertDoesNotExist()
+
+        pagerTotal = 2
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+        onNodeWithText("Body 1").assertExists()
+        assertEquals(true, reported.all { it in 0..2 }, reported.toString())
+        assertEquals(1, reported.last())
+    }
+
+    @Test
+    fun `pager growing a frame before the list follows stays safe and then matches`() = runComposeUiTest {
+        var pageTotal by mutableIntStateOf(2)
+        var pagerTotal by mutableIntStateOf(2)
+        mainClock.autoAdvance = false
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState { pagerTotal }
+                PaginatedContent(
+                    pages = pagesOf(pageTotal),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    footerStyle = PageFooterStyle.PROGRESS,
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
+        pagerTotal = 3
+        mainClock.advanceTimeByFrame()
+        onNodeWithContentDescription("Position 1 of 2").assertExists()
+
+        pageTotal = 3
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithContentDescription("Position 1 of 3").assertExists()
+    }
+
+    @Test
+    fun `pager and page list shrinking together stay on a valid page`() = runComposeUiTest {
+        val reported = mutableListOf<Int>()
+        var total by mutableIntStateOf(3)
+        setContent {
+            KmpTheme {
+                val pagerState = rememberPagerState(initialPage = 2) { total }
+                PaginatedContent(
+                    pages = pagesOf(total),
+                    pagerState = pagerState,
+                    showScrollHint = false,
+                    onPageChanged = { reported += it },
+                    pagePositionDescription = { index, count -> "Position ${index + 1} of $count" },
+                ) { index, _ -> Text("Body $index") }
+            }
+        }
+        waitForIdle()
+        total = 2
+        waitForIdle()
+        onNodeWithContentDescription("Position 2 of 2").assertExists()
+        onNodeWithText("Body 1").assertExists()
+        assertEquals(true, reported.all { it in 0..2 }, reported.toString())
+        assertEquals(1, reported.last())
     }
 
     @Test
