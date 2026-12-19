@@ -73,6 +73,49 @@ announces its label). While it runs:
 the confirm action is a filled `PrimaryButton` and the dismiss action an outlined `SecondaryButton`;
 set `emphasis` to swap them, for example when the safe choice should be the prominent one.
 
+| `ThemeDialogActionEmphasis` | Renders | Use for |
+| --- | --- | --- |
+| `PRIMARY` | Filled `PrimaryButton` | The main action. |
+| `SECONDARY` | Outlined `SecondaryButton` | The alternative action. |
+| `TEXT` | `ThemeTextButton` in the primary color | A low-emphasis action, such as Cancel in a dialog whose buttons are all text buttons. |
+| `DESTRUCTIVE` | `ThemeTextButton` in the error color | Delete or discard; it looks like the string overload's `destructive = true` confirm. |
+
+A `when` over `ThemeDialogActionEmphasis` with no `else` branch needs the `TEXT` and `DESTRUCTIVE`
+branches too.
+
+## Title, supporting text, and width
+
+`title` is the dialog's heading. `supportingText` adds an optional line under it in the body style,
+such as what the dialog changes; it is not a heading. It scrolls with the title in `DIALOG` mode and
+stays pinned with the title in `CALLER` mode.
+
+By default the body is as wide as its widest child, between Material's 280 dp and 560 dp, and never
+wider than the platform's default dialog width, which keeps a margin inside the safe-drawing area.
+For wide content (a table or a two-column form on a desktop window), pass `width`:
+
+```kotlin
+ThemeDialog(
+    title = "Export settings",
+    onDismissRequest = onClose,
+    confirmAction = ThemeDialogAction(label = "Export", onClick = onExport),
+    dismissAction = ThemeDialogAction(label = "Cancel", onClick = onClose, emphasis = ThemeDialogActionEmphasis.TEXT),
+    supportingText = "Pick what the file includes.",
+    width = 640.dp,
+) { /* fields */ }
+```
+
+The body is then exactly that wide, past 560 dp too, and shrinks only to the safe-drawing width less
+the 24 dp margins on a narrow window. The margin stays outside the dialog, so a tap there is still
+an outside tap. `width` is ignored when the dialog fills the window because its actions moved into
+the scrolling region.
+
+`modifier` lands on the dialog's content box, which wraps the surface: its bounds are the surface's
+bounds, inside the dialog layer and the safe-drawing padding and outside Material's 280 to 560 dp
+limits. It never reaches the scrim or the dialog window. Use it for a test tag or semantics, or to
+narrow the dialog with `Modifier.widthIn(max = ...)`; use `width`, not a size in `modifier`, to widen
+it, because the platform's default dialog width still applies without `width`. When both are set, the
+narrower one wins.
+
 ## Errors
 
 Show a field's validation message with `FormTextField(errorText = ...)` and a request-level failure

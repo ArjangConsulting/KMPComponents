@@ -429,7 +429,8 @@ public final class io/github/maniramezan/kmpcomponents/ContainersKt {
 	public static final fun BottomSheet (Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ThemeCard (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Landroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ThemeDialog (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;ZLandroidx/compose/runtime/Composer;II)V
-	public static final fun ThemeDialog (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lio/github/maniramezan/kmpcomponents/ThemeDialogAction;Landroidx/compose/ui/Modifier;Lio/github/maniramezan/kmpcomponents/ThemeDialogAction;ZLio/github/maniramezan/kmpcomponents/ThemeDialogBodyScroll;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun ThemeDialog (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lio/github/maniramezan/kmpcomponents/ThemeDialogAction;Landroidx/compose/ui/Modifier;Lio/github/maniramezan/kmpcomponents/ThemeDialogAction;ZLio/github/maniramezan/kmpcomponents/ThemeDialogBodyScroll;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun ThemeDialog-tJlDC5Y (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lio/github/maniramezan/kmpcomponents/ThemeDialogAction;Landroidx/compose/ui/Modifier;Lio/github/maniramezan/kmpcomponents/ThemeDialogAction;ZLio/github/maniramezan/kmpcomponents/ThemeDialogBodyScroll;Ljava/lang/String;FLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ThemeSnackbar (Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ThemeSurface (Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
@@ -1407,8 +1408,10 @@ public final class io/github/maniramezan/kmpcomponents/ThemeDialogAction {
 }
 
 public final class io/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis : java/lang/Enum {
+	public static final field DESTRUCTIVE Lio/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis;
 	public static final field PRIMARY Lio/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis;
 	public static final field SECONDARY Lio/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis;
+	public static final field TEXT Lio/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis;
 	public static fun values ()[Lio/github/maniramezan/kmpcomponents/ThemeDialogActionEmphasis;
