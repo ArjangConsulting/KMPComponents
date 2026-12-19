@@ -16,9 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +62,8 @@ public data class ChatErrorAction(
  *
  * The log follows new messages and growing replies only while the reader is at the latest message,
  * so scrolling back through history is never interrupted. [messages] may be replaced with a new
- * list or be one snapshot-state list changed in place; both follow the same rule. Use [messageContent] to render markdown,
+ * list or be one snapshot-state list changed in place; both follow the same rule, which is
+ * [FollowLatestEffect] and is available for other lists. Use [messageContent] to render markdown,
  * links, or code; the default draws plain text. [typingDescription] is announced while a reply is
  * pending.
  */
@@ -93,20 +91,11 @@ public fun ChatLog(
         return
     }
     val listState = rememberLazyListState()
-    val lastState = messages.lastOrNull()?.state
-    // Keyed on what triggers a follow, not on the list instance: a mutable list keeps its identity as
-    // it changes, and the decision must be made before the change is laid out.
-    val followUpdate = remember(messages.size, lastState) { !listState.canScrollForward }
-    LaunchedEffect(messages.size, lastState) {
-        if (followUpdate) {
-            val lastIndex = messages.lastIndex
-            listState.scrollToItem(lastIndex)
-            // Scrolling by the item's height reaches the end of even a very tall reply; the list clamps it.
-            listState.layoutInfo.visibleItemsInfo.lastOrNull { it.index == lastIndex }?.let { item ->
-                listState.animateScrollToItem(lastIndex, scrollOffset = item.size)
-            }
-        }
-    }
+    FollowLatestEffect(
+        listState = listState,
+        itemCount = messages.size,
+        latestItemVersion = messages.lastOrNull()?.state,
+    )
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),

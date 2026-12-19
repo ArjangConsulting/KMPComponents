@@ -78,7 +78,8 @@ CI runs `python3 scripts/update_agent_catalog.py --check`. Keep its usage exampl
     (title layout math in `titleProgress` / `titleOffset`; its dots footer is `PageIndicator.kt`),
     `Avatar.kt` (`Avatar`, `AvatarSize`, initials in `avatarInitials`), `Showcase.kt` (`ShowcaseRow`,
     `ShowcaseFeed`), `FlipCard.kt`, `AppText.kt`.
-  - Chat and assistant: `ChatLog.kt`, `ChatComposer.kt` (`ChatComposer`, voice input types; the
+  - Chat and assistant: `ChatLog.kt` (follows through `FollowLatestEffect` in `FollowLatest.kt`, which any lazy
+    list can use), `ChatComposer.kt` (`ChatComposer`, voice input types; the
     button choice is the pure `resolveChatComposerAction`), `AssistantComponents.kt`, `ThumbsFeedbackRow.kt`
     (`ThumbsFeedbackRow`, `ThumbsRating`; tap rules in `resolveThumbsRatingTap`), `TypingIndicator.kt`
     (`typingDotAlpha` is the pure wave function), `TypewriterReveal.kt` (`rememberTypewriterReveal`

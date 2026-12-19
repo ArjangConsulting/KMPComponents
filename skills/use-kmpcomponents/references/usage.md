@@ -37,6 +37,7 @@ to recommend to consumers. Building or reading this checkout does not establish 
 | Initial loading, pagination, blocked operation | `LoadingState`/`Skeleton`, `LoadMoreFooter`, `LoadingOverlay` | Do not use an interaction-blocking overlay for ordinary background work. |
 | Resizable panes, width cap, wrapping controls | `HorizontalSplitPane`/`VerticalSplitPane`, `AdaptiveContentContainer`, `FlowLayout` | Pane fractions are controlled; width caps do not supply app navigation. |
 | Conversation rendering | `ChatLog` | The input composer, message IDs, sending, retries, and backend integration belong to the app. |
+| A custom lazy list that should keep its newest, growing item in view | `FollowLatestEffect` | Call it in the composition that emits the list, keyed on the total item count and a version of the last item; a hand-rolled check after layout never follows. |
 | Informative image, image inspection | `CachedAsyncImage`, `ZoomableImage` | Loading/caching and zoom interaction are separate responsibilities. |
 
 ## A stateless panel
