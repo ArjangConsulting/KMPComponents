@@ -2,7 +2,7 @@ package io.github.maniramezan.kmpcomponents
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 
 /**
@@ -13,8 +13,10 @@ import androidx.compose.runtime.remember
  * Timing contract: whether to follow is decided during composition, when [itemCount] or
  * [latestItemVersion] changes, before that change is laid out. The list follows when, at that
  * moment, it could not scroll forward ([LazyListState.canScrollForward] is `false`), meaning the
- * reader was at the end. It then scrolls to the last item and on to that item's end, so a tall
- * last item is followed to its bottom. A reader who has scrolled back is never moved.
+ * reader was at the end. The layout pass for that change then already shows the end of the last
+ * item, so a last item taller than the viewport is followed to its bottom. Following never
+ * animates, so it needs no reduced-motion setting and updates on consecutive frames cannot
+ * interrupt it. A reader who has scrolled back is never moved.
  *
  * Call it in the same composition that emits the list, with values read from the same state the
  * list renders, so the decision sees the old layout. Checking `canScrollForward` after the change
@@ -41,7 +43,10 @@ import androidx.compose.runtime.remember
  * @param itemCount the total number of items the list emits, headers and footers included; the
  *   last of them, at index `itemCount - 1`, is the one followed. Nothing happens while it is zero.
  * @param latestItemVersion any value that changes when the last item's content changes size, such
- *   as its text, text length, or state. `null` follows only additions and removals.
+ *   as its text, text length, or state. `null` follows only additions and removals. It must track
+ *   what the item renders: when the item shows something derived from the data, such as the prefix
+ *   from [rememberTypewriterReveal], pass that (`revealed.value.length`), not the source text.
+ *   Otherwise the item keeps growing after the last version change and its end is lost.
  */
 @Composable
 public fun FollowLatestEffect(
@@ -52,14 +57,15 @@ public fun FollowLatestEffect(
     // Keyed on what triggers a follow, not on a list instance: a mutable list keeps its identity as
     // it changes, and the decision must be made before the change is laid out.
     val followUpdate = remember(itemCount, latestItemVersion) { !listState.canScrollForward }
-    LaunchedEffect(itemCount, latestItemVersion) {
+    // Requested while the change is applied, so the measure pass that lays it out already shows the
+    // end. A coroutine would run later and leave frames, and the next decision, away from the end.
+    DisposableEffect(listState, itemCount, latestItemVersion) {
         if (followUpdate && itemCount > 0) {
-            val lastIndex = itemCount - 1
-            listState.scrollToItem(lastIndex)
-            // Scrolling by the item's height reaches the end of even a very tall item; the list clamps it.
-            listState.layoutInfo.visibleItemsInfo.lastOrNull { it.index == lastIndex }?.let { item ->
-                listState.animateScrollToItem(lastIndex, scrollOffset = item.size)
-            }
+            listState.requestScrollToItem(itemCount - 1, scrollOffset = END_OF_ITEM)
         }
+        onDispose {}
     }
 }
+
+// Past the end of any item; the list clamps it. Half of the range leaves room for layout arithmetic.
+private const val END_OF_ITEM = Int.MAX_VALUE / 2
