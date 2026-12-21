@@ -157,6 +157,10 @@ CI runs `python3 scripts/update_agent_catalog.py --check`. Keep its usage exampl
   an explicit action.
 - `sample-android/` — Android app hosting the catalog (`./gradlew :sample-android:installDebug`),
   with an adaptive launcher icon using the sample artwork.
+- `consumer-check/` — a standalone build, not part of the root one, that compiles the published JVM
+  artifact of `components` on the previous Kotlin minor (CI job `previous-kotlin-consumer`). Add a
+  call to every new public `inline` function there; a Kotlin bump moves `consumerKotlin` in its
+  `gradle.properties`, which `scripts/test_consumer_check.py` enforces.
 - `.run/` — shared IDE run configurations (desktop, Android, and web sample catalogs, JVM tests, all-target tests, CI
   check). Keep them in sync with the CI task list.
 - `.claude/skills/` — task playbooks (`add-component`, `review-component`) and a symlink to
@@ -343,6 +347,7 @@ section keeps only this repo's concrete values.
   `scripts/release_compatibility_note.py`: the Kotlin and Compose Multiplatform versions in
   `gradle/libs.versions.toml` at the tag, the previous tag's versions, and the minimum consumer
   Kotlin version. A library built with a newer Kotlin forces that kotlin-stdlib on consumers, so a
-  toolchain move must never reach a release silently. When you change `kotlin`, `compose`,
+  toolchain move must never reach a release silently. The block names the Kotlin version from
+  `consumer-check/gradle.properties` at the tag. When you change `kotlin`, `compose`,
   `composeMaterial3`, or `agp`, update the README's Compatibility table in the same PR.
 - The hosted API reference is published from release tags only, so it matches Maven Central.
