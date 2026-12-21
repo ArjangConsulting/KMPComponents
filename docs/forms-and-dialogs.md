@@ -105,6 +105,22 @@ branches too.
 such as what the dialog changes; it is not a heading. It scrolls with the title in `DIALOG` mode and
 stays pinned with the title in `CALLER` mode.
 
+When one string is not enough (styled spans, a link, several lines), use the overload with a
+`supportingContent` slot instead of `supportingText`. It sits in the same place with the same style
+and color:
+
+```kotlin
+ThemeDialog(
+    title = "Export",
+    onDismissRequest = onDismiss,
+    confirmAction = ThemeDialogAction("Export", onExport),
+    supportingContent = {
+        Text("Pick what the file includes.")
+        Text("Attachments are exported separately.")
+    },
+) { ExportOptions() }
+```
+
 By default the body is as wide as its widest child, between Material's 280 dp and 560 dp, and never
 wider than the platform's default dialog width, which keeps a margin inside the safe-drawing area.
 For wide content (a table or a two-column form on a desktop window), pass `width`:

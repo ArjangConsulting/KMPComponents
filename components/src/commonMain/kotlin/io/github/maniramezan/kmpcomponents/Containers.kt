@@ -25,6 +25,7 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
@@ -264,6 +265,68 @@ public fun ThemeDialog(
     width: Dp = Dp.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    ThemeDialogImpl(
+        title = title,
+        onDismissRequest = onDismissRequest,
+        confirmAction = confirmAction,
+        modifier = modifier,
+        dismissAction = dismissAction,
+        dismissible = dismissible,
+        bodyScroll = bodyScroll,
+        supporting = supportingText?.let { text -> { Text(text) } },
+        width = width,
+        content = content,
+    )
+}
+
+/**
+ * A content-slot [ThemeDialog] whose text under the title is caller-supplied, for a subtitle that
+ * needs more than one string: styled spans, a link, an icon beside a line, or several lines.
+ *
+ * [supportingContent] takes the place of `supportingText` and behaves like it in every other way. It
+ * starts with the body style and the supporting color, which its own text may override, and its
+ * children are stacked without a gap. It is not a heading. Keep it short: it is pinned with the
+ * title in [ThemeDialogBodyScroll.CALLER] mode, and put fields and lists in [content].
+ */
+@Composable
+public fun ThemeDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    confirmAction: ThemeDialogAction,
+    supportingContent: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    dismissAction: ThemeDialogAction? = null,
+    dismissible: Boolean = true,
+    bodyScroll: ThemeDialogBodyScroll = ThemeDialogBodyScroll.DIALOG,
+    width: Dp = Dp.Unspecified,
+    content: @Composable ColumnScope.() -> Unit,
+): Unit = ThemeDialogImpl(
+    title = title,
+    onDismissRequest = onDismissRequest,
+    confirmAction = confirmAction,
+    modifier = modifier,
+    dismissAction = dismissAction,
+    dismissible = dismissible,
+    bodyScroll = bodyScroll,
+    supporting = supportingContent,
+    width = width,
+    content = content,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeDialogImpl(
+    title: String,
+    onDismissRequest: () -> Unit,
+    confirmAction: ThemeDialogAction,
+    modifier: Modifier,
+    dismissAction: ThemeDialogAction?,
+    dismissible: Boolean,
+    bodyScroll: ThemeDialogBodyScroll,
+    supporting: (@Composable ColumnScope.() -> Unit)?,
+    width: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val insets = WindowInsets.safeDrawing
     val density = LocalDensity.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
@@ -292,7 +355,7 @@ public fun ThemeDialog(
             when (bodyScroll) {
                 ThemeDialogBodyScroll.DIALOG -> ThemeDialogScrollingLayout(
                     title = title,
-                    supportingText = supportingText,
+                    supporting = supporting,
                     confirmAction = confirmAction,
                     dismissAction = dismissAction,
                     tight = tight,
@@ -302,7 +365,7 @@ public fun ThemeDialog(
 
                 ThemeDialogBodyScroll.CALLER -> ThemeDialogCallerLayout(
                     title = title,
-                    supportingText = supportingText,
+                    supporting = supporting,
                     confirmAction = confirmAction,
                     dismissAction = dismissAction,
                     tight = tight,
@@ -394,7 +457,7 @@ private fun themeDialogActionsGap(tight: Boolean): Dp =
 @Composable
 private fun ThemeDialogScrollingLayout(
     title: String,
-    supportingText: String?,
+    supporting: (@Composable ColumnScope.() -> Unit)?,
     confirmAction: ThemeDialogAction,
     dismissAction: ThemeDialogAction?,
     tight: Boolean,
@@ -406,7 +469,7 @@ private fun ThemeDialogScrollingLayout(
         Box(Modifier.weight(1f, fill = false)) {
             ThemeDialogBody(
                 title = title,
-                supportingText = supportingText,
+                supporting = supporting,
                 inlineActions = inlineActions,
                 content = content,
             )
@@ -430,7 +493,7 @@ private fun ThemeDialogScrollingLayout(
 @Composable
 private fun ThemeDialogCallerLayout(
     title: String,
-    supportingText: String?,
+    supporting: (@Composable ColumnScope.() -> Unit)?,
     confirmAction: ThemeDialogAction,
     dismissAction: ThemeDialogAction?,
     tight: Boolean,
@@ -459,7 +522,7 @@ private fun ThemeDialogCallerLayout(
         Layout(
             content = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                    ThemeDialogHeader(title = title, supportingText = supportingText)
+                    ThemeDialogHeader(title = title, supporting = supporting)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(spacing), content = content)
                 ThemeDialogActions(
@@ -637,21 +700,22 @@ public data class ThemeDialogAction(
 
 /** The title and the optional supporting text, emitted into the caller's column so its gap applies. */
 @Composable
-private fun ThemeDialogHeader(title: String, supportingText: String?) {
+private fun ThemeDialogHeader(title: String, supporting: (@Composable ColumnScope.() -> Unit)?) {
     val headerGap = Modifier.padding(bottom = MaterialTheme.kmpSpacing.small)
     Text(
         text = title,
-        modifier = (if (supportingText == null) headerGap else Modifier).semantics { heading() },
+        modifier = (if (supporting == null) headerGap else Modifier).semantics { heading() },
         color = MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.headlineSmall,
     )
-    if (supportingText != null) {
-        Text(
-            text = supportingText,
-            modifier = headerGap,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    if (supporting != null) {
+        // Replaces the inherited text style rather than merging with it, so a plain Text is exactly body style.
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+            LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+        ) {
+            Column(modifier = headerGap, content = supporting)
+        }
     }
 }
 
@@ -675,7 +739,7 @@ private fun ThemeDialogActions(
 @Composable
 private fun ThemeDialogBody(
     title: String,
-    supportingText: String?,
+    supporting: (@Composable ColumnScope.() -> Unit)?,
     inlineActions: ThemeDialogInlineActions?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -686,7 +750,7 @@ private fun ThemeDialogBody(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = gap,
     ) {
-        ThemeDialogHeader(title = title, supportingText = supportingText)
+        ThemeDialogHeader(title = title, supporting = supporting)
         content()
         if (inlineActions != null) {
             FlowRow(
