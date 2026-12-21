@@ -80,8 +80,10 @@ before you upgrade.
 
 Use the same Kotlin version or newer. The published artifacts depend on the kotlin-stdlib they were
 built with, so Gradle upgrades an older project's kotlin-stdlib to that version. JVM and Android
-projects one Kotlin minor release behind may still compile, but that setup is not tested. For iOS
-and Wasm targets, an older Kotlin compiler is not guaranteed to read klibs built by a newer one.
+projects one Kotlin minor release behind may still compile. CI compiles a JVM consumer of
+`components` on that previous minor (`consumer-check/`); Android and `components-image` are not
+tested that way. For iOS and Wasm targets, an older Kotlin compiler is not guaranteed to read klibs
+built by a newer one.
 
 ## Quick start
 

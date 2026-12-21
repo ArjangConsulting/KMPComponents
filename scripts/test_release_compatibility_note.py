@@ -15,8 +15,16 @@ def catalog(kotlin: str, compose: str) -> str:
 
 
 class ReleaseCompatibilityNoteTest(unittest.TestCase):
-    def annotate(self, notes: str, catalogs: dict[str, str], tag: str = "1.3.0") -> str:
-        return annotate(notes, tag, read_catalog=catalogs.__getitem__, list_tags=lambda: list(catalogs))
+    def annotate(
+        self, notes: str, catalogs: dict[str, str], tag: str = "1.3.0", consumer_kotlin: str | None = None
+    ) -> str:
+        return annotate(
+            notes,
+            tag,
+            read_catalog=catalogs.__getitem__,
+            list_tags=lambda: list(catalogs),
+            read_consumer_kotlin=lambda _: consumer_kotlin,
+        )
 
     def test_names_the_previous_toolchain_when_it_moved(self) -> None:
         catalogs = {"1.2.0": catalog("2.4.21", "1.12.2"), "1.3.0": catalog("2.5.0", "1.12.2")}
@@ -36,6 +44,12 @@ class ReleaseCompatibilityNoteTest(unittest.TestCase):
         result = self.annotate(NOTES, catalogs)
 
         self.assertIn("Built with Kotlin 2.5.0 and Compose Multiplatform 1.12.2 (unchanged from 1.2.0).", result)
+
+    def test_names_the_consumer_kotlin_that_ci_compiles(self) -> None:
+        result = self.annotate("", {"1.3.0": catalog("2.5.0", "1.12.2")}, consumer_kotlin="2.4.21")
+
+        self.assertIn("CI compiles a JVM consumer of `components` on Kotlin 2.4.21;", result)
+        self.assertNotIn("that setup is not tested", result)
 
     def test_first_release_has_no_comparison(self) -> None:
         result = self.annotate(NOTES, {"1.3.0": catalog("2.5.0", "1.12.2")})

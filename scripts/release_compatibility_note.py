@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Callable, Iterable, Optional
 
 CATALOG = "gradle/libs.versions.toml"
+CONSUMER_PROPERTIES = "consumer-check/gradle.properties"
 HEADING = "## Compatibility"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
@@ -50,18 +51,34 @@ def previous_tag(tag: str, tags: Iterable[str]) -> Optional[str]:
     return max(earlier, key=semver_key, default=None)
 
 
-def compatibility_block(current: Toolchain, previous: Optional[Toolchain], previous_tag_name: Optional[str]) -> str:
+def parse_consumer_kotlin(properties: str) -> Optional[str]:
+    match = re.search(r"(?m)^consumerKotlin=(\S+)$", properties)
+    return match[1] if match else None
+
+
+def compatibility_block(
+    current: Toolchain,
+    previous: Optional[Toolchain],
+    previous_tag_name: Optional[str],
+    consumer_kotlin: Optional[str] = None,
+) -> str:
     built_with = f"Built with {current.describe()}"
     if previous is not None and previous_tag_name is not None:
         if previous == current:
             built_with += f" (unchanged from {previous_tag_name})"
         else:
             built_with += f" (previously {previous.describe()} in {previous_tag_name})"
+    tested = "that setup is not tested."
+    if consumer_kotlin is not None:
+        tested = (
+            f"CI compiles a JVM consumer of `components` on Kotlin {consumer_kotlin}; "
+            "other modules and targets are not tested that way."
+        )
     return (
         f"{HEADING}\n\n"
         f"{built_with}. Use Kotlin {current.kotlin} or newer. JVM and Android projects one Kotlin minor "
         f"release behind may still compile, but Gradle resolves kotlin-stdlib {current.kotlin} for them; "
-        "that setup is not tested.\n"
+        f"{tested}\n"
     )
 
 
@@ -87,10 +104,19 @@ def with_compatibility(notes: str, block: str) -> str:
     return f"{block}\n{rest}{trailing_newline}"
 
 
+def git_file(ref: str, path: str) -> str:
+    return subprocess.run(["git", "show", f"{ref}:{path}"], check=True, capture_output=True, text=True).stdout
+
+
 def git_catalog(ref: str) -> str:
-    return subprocess.run(
-        ["git", "show", f"{ref}:{CATALOG}"], check=True, capture_output=True, text=True
-    ).stdout
+    return git_file(ref, CATALOG)
+
+
+def git_consumer_kotlin(ref: str) -> Optional[str]:
+    try:
+        return parse_consumer_kotlin(git_file(ref, CONSUMER_PROPERTIES))
+    except subprocess.CalledProcessError:
+        return None
 
 
 def git_tags() -> list[str]:
@@ -102,6 +128,7 @@ def annotate(
     tag: str,
     read_catalog: Callable[[str], str] = git_catalog,
     list_tags: Callable[[], list[str]] = git_tags,
+    read_consumer_kotlin: Callable[[str], Optional[str]] = git_consumer_kotlin,
 ) -> str:
     current = parse_toolchain(read_catalog(tag))
     previous_name = previous_tag(tag, list_tags())
@@ -112,7 +139,7 @@ def annotate(
         except (subprocess.CalledProcessError, tomllib.TOMLDecodeError, KeyError) as error:
             print(f"Could not read the toolchain of {previous_name}: {error}", file=sys.stderr)
             previous_name = None
-    return with_compatibility(notes, compatibility_block(current, previous, previous_name))
+    return with_compatibility(notes, compatibility_block(current, previous, previous_name, read_consumer_kotlin(tag)))
 
 
 if __name__ == "__main__":
