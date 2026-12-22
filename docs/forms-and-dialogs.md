@@ -39,25 +39,41 @@ hoisted `remember`) so closing the dialog on success and reopening it starts fro
 The dialog is laid out inside the safe-drawing insets (the soft keyboard and system bars), so it
 shrinks to the space they leave and the actions stay reachable on a short window, with the keyboard
 open in landscape too, and at 200% text. The actions are pinned below the body and the title scrolls
-with the body in `DIALOG` mode. When the space cannot fit a usable body, a `DIALOG` dialog tightens
-its padding and keeps the actions pinned, so they stay in view above a soft keyboard. Only when even
-the tightened, pinned action row does not fit (large font scales on a very short window, the limit
-grows with the font scale) does it move the actions to the end of the scrolling region, so the labels
-keep their full height and are reached by scrolling instead of being clipped.
+with the body in `DIALOG` mode. When the space cannot fit a usable body, the dialog tightens its
+padding in both modes, and a `DIALOG` dialog keeps the actions pinned, so they stay in view above a
+soft keyboard. Only when even the tightened, pinned action row does not fit (large font scales on a
+very short window, the limit grows with the font scale) does it move the actions to the end of the
+scrolling region, so the labels keep their full height and are reached by scrolling instead of being
+clipped.
 
-In that last case the dialog also fills the whole safe-drawing area with no outer margin, so every
-touch inside the visible area scrolls the dialog instead of landing on the scrim (where a swipe would
-dismiss it). Scrolling it hides the soft keyboard, which gives the dialog back the height the keyboard
-took, and it then pins its actions again. Typing never hides the keyboard. `bodyScroll` says who
-owns that scroll:
+At that height the dialog, in both modes, also fills the whole safe-drawing area with no outer
+margin, so every touch inside the visible area scrolls the dialog instead of landing on the scrim
+(where a swipe would dismiss it). Scrolling it hides the soft keyboard, which gives the dialog back
+the height the keyboard took, and it then pins its actions again. Typing never hides the keyboard.
+`bodyScroll` says who owns that scroll:
 
 | `bodyScroll` | Use for | Rule |
 | --- | --- | --- |
 | `ThemeDialogBodyScroll.DIALOG` (default) | Short forms: a few fields and messages. | The dialog wraps the body in one vertical scroll. Do not put a `LazyColumn`, or any other unbounded vertical scrollable, inside. |
-| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The title and body are bounded but do not scroll; the title and the actions stay pinned at every height. Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
+| `ThemeDialogBodyScroll.CALLER` | A long or lazy body, such as a searchable list of options. | The body is bounded between the title and the actions, which stay pinned while they leave it enough height (see below). Put one scrollable (`LazyColumn`) in it. Add `Modifier.weight(1f, fill = false)` to let it shrink to its content. |
 
-Never nest a vertically scrolling parent around a lazy list; Compose cannot measure the list with
-infinite height. Pick exactly one owner.
+A `CALLER` dialog keeps its title and actions pinned only while they leave the body at least two
+minimum touch targets of height (96 dp by default). Then nothing but your scrollable scrolls, and the
+body gets all the height that is left. A short window, a large font scale, a soft keyboard, or a long
+title or supporting text can leave less. The dialog then scrolls as a whole instead of squeezing your
+list to nothing:
+
+- the body gets the height the actions leave in the dialog, and never less than that minimum,
+- the title and supporting text scroll away, and at the end of the scroll the list and the actions
+  are in view together when the dialog is tall enough for both,
+- an upward drag on your list scrolls the dialog first, so the actions come into view before the
+  list moves; a downward drag scrolls the list back to its start and then brings the title back.
+
+The body's height stays bounded in both cases, so a `LazyColumn` in it is always safe. Do not rely
+on the title or the actions of a `CALLER` dialog being on screen at every height.
+
+Never put a lazy list in a `DIALOG` body, or in any other vertically scrolling parent that does not
+bound its height; Compose cannot measure the list with infinite height. Pick exactly one owner.
 
 ## Loading
 
@@ -88,6 +104,22 @@ branches too.
 `title` is the dialog's heading. `supportingText` adds an optional line under it in the body style,
 such as what the dialog changes; it is not a heading. It scrolls with the title in `DIALOG` mode and
 stays pinned with the title in `CALLER` mode.
+
+When one string is not enough (styled spans, a link, several lines), use the overload with a
+`supportingContent` slot instead of `supportingText`. It sits in the same place with the same style
+and color:
+
+```kotlin
+ThemeDialog(
+    title = "Export",
+    onDismissRequest = onDismiss,
+    confirmAction = ThemeDialogAction("Export", onExport),
+    supportingContent = {
+        Text("Pick what the file includes.")
+        Text("Attachments are exported separately.")
+    },
+) { ExportOptions() }
+```
 
 By default the body is as wide as its widest child, between Material's 280 dp and 560 dp, and never
 wider than the platform's default dialog width, which keeps a margin inside the safe-drawing area.

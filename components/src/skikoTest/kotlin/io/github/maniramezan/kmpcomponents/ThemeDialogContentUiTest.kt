@@ -1,11 +1,13 @@
 package io.github.maniramezan.kmpcomponents
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,17 +16,24 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // Interaction tests for the slot-based ThemeDialog overload and the unchanged string overload.
 @OptIn(ExperimentalTestApi::class)
@@ -153,6 +162,35 @@ class ThemeDialogContentUiTest {
         onNodeWithText("Choose").assertIsDisplayed()
     }
 
+    // A height limit stands in for a short window, which only the desktop tests can set.
+    @Test
+    fun `caller owned scroll keeps a usable list and reaches its action when the dialog is too short to pin both`() =
+        runComposeUiTest {
+            setContent {
+                KmpTheme {
+                    ThemeDialog(
+                        title = "Pick one",
+                        onDismissRequest = {},
+                        confirmAction = ThemeDialogAction("Choose", {}),
+                        modifier = Modifier.heightIn(max = SHORT_DIALOG),
+                        bodyScroll = ThemeDialogBodyScroll.CALLER,
+                        supportingText = "The choice applies to every new item.",
+                    ) {
+                        LazyColumn { items((0 until LONG_ROWS).toList()) { Text("Option $it") } }
+                    }
+                }
+            }
+            val list = onNode(hasScrollToIndexAction())
+            list.performScrollTo()
+            onNodeWithText("Option 0").assertIsDisplayed()
+            val listHeight = list.fetchSemanticsNode().size.height
+            val minimum = with(density) { CALLER_MIN_BODY.toPx() }
+            assertTrue(listHeight >= minimum, "the list is $listHeight px tall but needs $minimum")
+            list.performScrollToIndex(LONG_ROWS - 1)
+            onNodeWithText("Option ${LONG_ROWS - 1}").assertIsDisplayed()
+            onNode(hasText("Choose") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        }
+
     @Test
     fun `string overload resolves for positional and named calls`() = runComposeUiTest {
         var confirmed = 0
@@ -205,5 +243,7 @@ class ThemeDialogContentUiTest {
 
     private companion object {
         const val LONG_ROWS = 60
+        val SHORT_DIALOG = 200.dp
+        val CALLER_MIN_BODY = 96.dp
     }
 }
