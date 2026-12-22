@@ -64,7 +64,9 @@ public data class ChatErrorAction(
  * so scrolling back through history is never interrupted. [messages] may be replaced with a new
  * list or be one snapshot-state list changed in place; both follow the same rule, which is
  * [FollowLatestEffect] and is available for other lists. Use [messageContent] to render markdown,
- * links, or code; the default draws plain text. [typingDescription] is announced while a reply is
+ * links, or code; the default draws plain text. The log follows changes to [messages] only: content
+ * that keeps growing by itself, such as a reveal animation inside [messageContent], is not followed,
+ * so put the revealed text in [messages] instead. [typingDescription] is announced while a reply is
  * pending.
  */
 @Composable
