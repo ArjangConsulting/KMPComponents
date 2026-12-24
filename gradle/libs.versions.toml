@@ -13,7 +13,7 @@ roborazzi = "1.82.0"
 kommon = "0.6.0"
 androidxActivity = "1.13.0"
 # Coil 3.7.0 requires Compose Multiplatform 1.13; stay on 3.6.x until `compose` is on 1.13.
-coil = "3.7.0"
+coil = "3.6.3"
 ktor = "3.6.3"
 kotlinxDatetime = "0.9.0"
 # Test only: the navigation-event release that `compose` resolves, used to deliver back/Esc to dialogs in UI tests.
