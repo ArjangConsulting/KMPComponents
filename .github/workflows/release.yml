@@ -31,7 +31,7 @@ jobs:
           ref: ${{ inputs.tag }}
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
 
