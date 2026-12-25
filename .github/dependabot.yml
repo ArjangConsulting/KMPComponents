@@ -15,6 +15,10 @@ updates:
       - dependency-name: 'org.jetbrains.compose*'
         versions:
           - '[1.13.0,)'
+      # Coil 3.7.0 requires Compose Multiplatform 1.13; drop this with the Compose rule above.
+      - dependency-name: 'io.coil-kt.coil3:*'
+        versions:
+          - '[3.7.0,)'
     patterns:
       - '*'
     multi-ecosystem-group: dependencies
